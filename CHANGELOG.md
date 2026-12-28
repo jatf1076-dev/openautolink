@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Settings → Display → Trim Android Auto border** moves the thin dark gap Android Auto draws around its cards off the top, bottom and outer edge of the screen. Off by default; requires **Video fit: Fill**. CarPlay is unchanged.
+- **Settings → EV & routing → Charge prep button** (experimental, off by default) adds a button during Android Auto navigation that sends the destination to the car's own Google Maps, so cars that precondition from it can warm the battery for fast charging.
 
 ## 0.1.637 — Keep wireless CarPlay connected when guidance starts
 
