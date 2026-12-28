@@ -142,6 +142,10 @@ data class DebugProbeState(
     // Car-property enumeration: what VHAL properties are visible to our UID
     val carPropEnum: com.openautolink.app.diagnostics.CarPropertyEnumerator.Result? = null,
     val carPropEnumRunning: Boolean = false,
+    // Fast Charge Prep (battery preconditioning) probe — read-only
+    val fastChargePrep: com.openautolink.app.diagnostics.FastChargePrepProbe.Result? = null,
+    val fastChargePrepRunning: Boolean = false,
+    val fastChargeHandoffResult: String? = null,
 )
 
 data class DiagnosticsUiState(
@@ -774,6 +778,44 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                 carPropEnumRunning = false,
             )
         }
+    }
+
+    // ── Fast Charge Prep (battery preconditioning) ──────────────────
+    // Read-only probe of the GM vendor properties behind preconditioning, plus the
+    // supported google.navigation charging-stop hand-off. Never writes VHAL.
+
+    fun runFastChargePrepProbe() {
+        if (_debugProbe.value.fastChargePrepRunning) return
+        _debugProbe.value = _debugProbe.value.copy(fastChargePrepRunning = true)
+        viewModelScope.launch {
+            val result = com.openautolink.app.diagnostics.FastChargePrepProbe.run(getApplication())
+            _debugProbe.value = _debugProbe.value.copy(
+                fastChargePrep = result,
+                fastChargePrepRunning = false,
+            )
+        }
+    }
+
+    /** Fire a test route to a fast charger so Maps feeds gm_maps_energy/forecast. */
+    fun sendFastChargeTestRoute(
+        finalDestination: String,
+        chargerLat: Double,
+        chargerLng: Double,
+        chargerName: String,
+        powerKw: Double?,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val (ok, detail) = com.openautolink.app.diagnostics.FastChargePrepProbe.sendChargingStopToMaps(
+                getApplication(), finalDestination, chargerLat, chargerLng, chargerName, powerKw,
+            )
+            _debugProbe.value = _debugProbe.value.copy(
+                fastChargeHandoffResult = (if (ok) "OK: " else "FAILED: ") + detail,
+            )
+        }
+    }
+
+    fun clearFastChargeHandoffResult() {
+        _debugProbe.value = _debugProbe.value.copy(fastChargeHandoffResult = null)
     }
 
     // ── Local-Only Hotspot Probe ────────────────────────────────────

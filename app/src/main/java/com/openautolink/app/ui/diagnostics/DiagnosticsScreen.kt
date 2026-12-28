@@ -944,6 +944,122 @@ private fun DebugTab(debug: DebugProbeState, viewModel: DiagnosticsViewModel) {
         // Car-property enumeration — what VHAL properties is our UID allowed to see
         Spacer(modifier = Modifier.height(24.dp))
         CarPropertyEnumerationSection(debug, viewModel)
+
+        // Fast Charge Prep (battery preconditioning) — read-only probe + Maps hand-off
+        Spacer(modifier = Modifier.height(24.dp))
+        FastChargePrepSection(debug, viewModel)
+    }
+}
+
+@Composable
+private fun FastChargePrepSection(debug: DebugProbeState, viewModel: DiagnosticsViewModel) {
+    SectionHeader("Fast Charge Prep (preconditioning)")
+    Text(
+        "Read-only. Reads the GM vendor properties behind preconditioning and reports, " +
+            "per property, the exact read/write permission, whether this app holds it, and " +
+            "its protection level. Never writes VHAL. The button below sends a test route to " +
+            "a fast charger via the documented google.navigation intent — the only supported " +
+            "way an outside app triggers prep.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Color(0xFF808080),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+
+    androidx.compose.material3.FilledTonalButton(
+        onClick = { viewModel.runFastChargePrepProbe() },
+        enabled = !debug.fastChargePrepRunning,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(if (debug.fastChargePrepRunning) "Probing…" else "Probe Preconditioning Props")
+    }
+
+    debug.fastChargePrep?.let { res ->
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text("Feature automotive: ${res.featureAutomotive}   Car connected: ${res.carConnected}",
+                style = MaterialTheme.typography.bodySmall)
+            Text(
+                "gm_maps_energy forecast read: held=${res.gmForecastReadHeld} " +
+                    "level=${res.gmForecastReadProtectionLevel ?: "?"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (res.gmForecastReadHeld) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.onSurface,
+            )
+            res.errorOrNull?.let {
+                Text("Error: $it", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            res.props.forEach { p ->
+                val readable = p.readPermissionHeld && p.supported
+                val color = if (readable) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp)
+                        .background(color.copy(alpha = 0.06f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text("${p.name}  (0x${p.propertyId.toString(16)})",
+                        style = MaterialTheme.typography.bodyMedium, color = color,
+                        fontFamily = FontFamily.Monospace)
+                    Text("read  perm=${p.readPermission ?: "—"}  held=${p.readPermissionHeld}  " +
+                        "level=${p.readProtectionLevel ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    Text("write perm=${p.writePermission ?: "—"}  held=${p.writePermissionHeld}  " +
+                        "level=${p.writeProtectionLevel ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    p.liveValue?.let {
+                        Text("value=$it", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary, fontFamily = FontFamily.Monospace)
+                    }
+                    if (p.note.isNotEmpty()) {
+                        Text(p.note, style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE))
+                    }
+                }
+            }
+
+            if (res.evReads.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("EV telemetry (prep-activity proxies, CAR_ENERGY / dangerous):",
+                    style = MaterialTheme.typography.labelMedium)
+                res.evReads.forEach { r ->
+                    val held = r.readPermissionHeld
+                    Text(
+                        "${r.name}  held=$held  level=${r.protectionLevel ?: "—"}  " +
+                            "value=${r.value ?: (if (r.resolvedId == null) "(undefined here)" else "—")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (held) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+
+    // Test hand-off to Maps. Edit these to a real fast charger near you before use.
+    Spacer(modifier = Modifier.height(8.dp))
+    androidx.compose.material3.FilledTonalButton(
+        onClick = {
+            viewModel.sendFastChargeTestRoute(
+                finalDestination = "Detroit, MI",
+                chargerLat = 42.3314,
+                chargerLng = -83.0458,
+                chargerName = "Test Fast Charger",
+                powerKw = 150.0,
+            )
+        },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text("Send Test Charging-Stop Route to Maps")
+    }
+    debug.fastChargeHandoffResult?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+            color = if (it.startsWith("OK")) MaterialTheme.colorScheme.tertiary
+            else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
 }
 
