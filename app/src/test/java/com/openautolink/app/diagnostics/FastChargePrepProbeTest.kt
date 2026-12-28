@@ -1,11 +1,15 @@
 package com.openautolink.app.diagnostics
 
+import android.app.Application
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Pure-logic tests for FastChargePrepProbe. These run in CI with no head unit:
@@ -14,6 +18,7 @@ import org.robolectric.RobolectricTestRunner
  * real car and is exercised from the Debug tab, not here.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32, 34], manifest = Config.NONE, application = Application::class)
 class FastChargePrepProbeTest {
 
     @Test
@@ -86,5 +91,31 @@ class FastChargePrepProbeTest {
         // 0x2xxxxxxx = VENDOR group → needs CAR_VENDOR_EXTENSION unless GM remapped it.
         val group = (FastChargePrepProbe.BATTERY_PRECONDITIONING_STATUS.toLong() and 0xF0000000L) ushr 28
         assertEquals(0x2L, group)
+    }
+
+    @Test
+    fun chargingDestinationProperties_areIntVectors_othersAreScalar() {
+        assertTrue(FastChargePrepProbe.isInt32Vec(FastChargePrepProbe.NEXT_CHARGING_DESTINATION_COORDINATES))
+        assertTrue(FastChargePrepProbe.isInt32Vec(FastChargePrepProbe.NEXT_CHARGING_DESTINATION_INFORMATION1))
+        assertFalse(FastChargePrepProbe.isInt32Vec(FastChargePrepProbe.BATTERY_PRECONDITIONING_STATUS))
+        assertFalse(FastChargePrepProbe.isInt32Vec(FastChargePrepProbe.CHARGER_SYSTEM_STATUS))
+        assertFalse(FastChargePrepProbe.isInt32Vec(FastChargePrepProbe.SYSTEM_POWER_MODE))
+    }
+
+    class FakePropertyManager {
+        fun getIntArrayProperty(propertyId: Int, areaId: Int): IntArray {
+            check(propertyId == FastChargePrepProbe.NEXT_CHARGING_DESTINATION_COORDINATES && areaId == 0)
+            return intArrayOf(12, -34)
+        }
+    }
+
+    @Test
+    fun readIntArrayProperty_returnsAllElements_andNullOnFailure() {
+        val cpm = FakePropertyManager()
+        assertArrayEquals(
+            intArrayOf(12, -34),
+            FastChargePrepProbe.readIntArrayProperty(cpm, FastChargePrepProbe.NEXT_CHARGING_DESTINATION_COORDINATES),
+        )
+        assertNull(FastChargePrepProbe.readIntArrayProperty(cpm, FastChargePrepProbe.SYSTEM_POWER_MODE))
     }
 }

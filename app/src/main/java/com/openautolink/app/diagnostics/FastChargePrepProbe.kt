@@ -49,8 +49,8 @@ import kotlinx.coroutines.withContext
 object FastChargePrepProbe {
 
     const val BATTERY_PRECONDITIONING_STATUS = 557846912          // 0x21401180
-    const val NEXT_CHARGING_DESTINATION_COORDINATES = 557908414   // 0x2140EF7E
-    const val NEXT_CHARGING_DESTINATION_INFORMATION1 = 557908415  // 0x2140EF7F
+    const val NEXT_CHARGING_DESTINATION_COORDINATES = 557908414   // 0x214101BE, INT32_VEC
+    const val NEXT_CHARGING_DESTINATION_INFORMATION1 = 557908415  // 0x214101BF, INT32_VEC
     const val CHARGER_SYSTEM_STATUS = 557846799                   // 0x2140110F
     const val SYSTEM_POWER_MODE = 557847975                       // 0x214015A7
 
@@ -215,10 +215,14 @@ object FastChargePrepProbe {
         var live: String? = null
         var note = ""
         if (supported && readHeld) {
-            live = readIntProperty(cpm, propertyId)?.let { v ->
-                if (propertyId == BATTERY_PRECONDITIONING_STATUS)
-                    "$v → ${decodePreconditioningStatus(v)}" else v.toString()
-            } ?: "(readable but value fetch failed / not Int)"
+            live = if (isInt32Vec(propertyId)) {
+                readIntArrayProperty(cpm, propertyId)?.contentToString()
+            } else {
+                readIntProperty(cpm, propertyId)?.let { v ->
+                    if (propertyId == BATTERY_PRECONDITIONING_STATUS)
+                        "$v → ${decodePreconditioningStatus(v)}" else v.toString()
+                }
+            } ?: "(readable but value fetch failed)"
         } else if (supported && !readHeld) {
             note = "supported but read permission not held"
         } else {
@@ -294,6 +298,18 @@ object FastChargePrepProbe {
         cpm.javaClass
             .getMethod("getIntProperty", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             .invoke(cpm, propertyId, 0) as? Int   // area 0 = GLOBAL
+    } catch (_: Exception) {
+        null
+    }
+
+    /** VHAL property ids encode their value type in bits 16-23; 0x41 is INT32_VEC. */
+    internal fun isInt32Vec(propertyId: Int): Boolean =
+        propertyId and 0x00FF0000 == 0x00410000
+
+    internal fun readIntArrayProperty(cpm: Any, propertyId: Int): IntArray? = try {
+        cpm.javaClass
+            .getMethod("getIntArrayProperty", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+            .invoke(cpm, propertyId, 0) as? IntArray
     } catch (_: Exception) {
         null
     }
