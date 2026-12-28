@@ -1043,10 +1043,10 @@ private fun FastChargePrepSection(debug: DebugProbeState, viewModel: Diagnostics
     androidx.compose.material3.FilledTonalButton(
         onClick = {
             viewModel.sendFastChargeTestRoute(
-                finalDestination = "Detroit, MI",
-                chargerLat = 42.3314,
-                chargerLng = -83.0458,
-                chargerName = "Test Fast Charger",
+                finalDestination = "2501 Virginia Beach Blvd, Virginia Beach, VA 23452",
+                chargerLat = 36.8406885,
+                chargerLng = -76.0556325,
+                chargerName = "Tesla Supercharger (Wawa, Virginia Beach Blvd)",
                 powerKw = 150.0,
             )
         },
