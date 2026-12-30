@@ -37,7 +37,14 @@ This is the setup the Bolt owner uses. It has two parts: a shortcut that resets 
 
 ### 1. Add the shortcut
 
-On the iPhone, open [BT Reset](https://www.icloud.com/shortcuts/ab72ac794581482b8fd9a34d79a1cbc4) and tap **Add Shortcut**. Look through its steps before adding it, as you would with any shared shortcut.
+On the iPhone, open [BT Reset](https://www.icloud.com/shortcuts/ab72ac794581482b8fd9a34d79a1cbc4) and tap **Add Shortcut**. As shared on 30 December 2026, it does this:
+
+1. Reads the time of the last reset from a file named `bt_last.txt`, if there is one.
+2. Stops if the last reset was less than 2 minutes ago.
+3. Saves the current time to `bt_last.txt`.
+4. Turns Bluetooth off, waits 3 seconds, and turns it back on.
+
+The **Get File** and **Save File** steps point to a folder on the owner's iPhone. If either one shows an error on yours, tap the folder name and choose the same folder for both.
 
 ### 2. Run it when CarPlay connects
 
@@ -50,31 +57,13 @@ On the iPhone, open [BT Reset](https://www.icloud.com/shortcuts/ab72ac794581482b
 
 Any watch, headphones or other Bluetooth device connected to the iPhone also disconnects for a moment.
 
-### Build your own instead
+If you build your own version, use the **Set Bluetooth** action. The Control Center button only disconnects devices and leaves Bluetooth on.
 
-These times are starting points, not measured values.
+### Why it checks the time
 
-| Action | Setting | Why |
-|---|---|---|
-| Wait | 10 seconds | The CarPlay picture must be on screen first. If Bluetooth goes off sooner, the connection fails. |
-| Set Bluetooth | Off | |
-| Wait | 5 seconds | Gives OAL and the car time to notice. |
-| Set Bluetooth | On | OAL takes over from here. |
+When OAL restarts CarPlay, the iPhone sees a new CarPlay connection, so the automation runs again. Without the 2-minute check, that would reset Bluetooth again and could restart CarPlay over and over. OAL's own limit on repeated restarts does not cover this, because Bluetooth really did go off.
 
-Use the **Set Bluetooth** action rather than the Control Center button, which only disconnects devices and leaves Bluetooth on.
-
-### Prevent a restart loop
-
-When OAL restarts CarPlay, the iPhone sees a new CarPlay connection, so the automation can run again. That resets Bluetooth again, which can restart CarPlay again. OAL's own limit on repeated restarts does not cover this, because Bluetooth really did go off.
-
-If CarPlay keeps restarting, make the shortcut skip a reset that comes soon after the last one. This example has not been tested. Put these steps at the start of the shortcut:
-
-1. **Get File** `oal-bt-reset.txt` from the Shortcuts folder, with **Error If Not Found** off.
-2. **If** the file has any value, use **Get Time Between Dates** from the date in the file to the current date, in minutes.
-3. Inside that, **If** the result is less than 10, use **Stop This Shortcut**.
-4. After both **End If** steps, save the **Current Date** as text to `oal-bt-reset.txt`, with **Overwrite If File Exists** on.
-
-Save the time before the reset, not after it, so that the next run can see it.
+If CarPlay takes longer than about 2 minutes to come back, one more reset can happen. If that keeps repeating, raise the **2** in the shortcut's **If** step.
 
 ## If it does not work
 
@@ -85,9 +74,10 @@ Open OAL's **Diagnostics → Logs** and look for these messages:
 | `CarPlay Bluetooth link ended; keeping the Wi-Fi session` | OAL noticed that Bluetooth went off and kept CarPlay running. |
 | `CarPlay iPhone Bluetooth answers again` | The iPhone's Bluetooth is back. |
 | `CarPlay iPhone rejoined the car's Bluetooth; CarPlay kept playing` | No restart was needed. |
-| `CarPlay restarting so the iPhone can rejoin the car's Bluetooth` | OAL is restarting CarPlay. If this repeats, see [Prevent a restart loop](#prevent-a-restart-loop). |
+| `CarPlay restarting so the iPhone can rejoin the car's Bluetooth` | OAL is restarting CarPlay. If this repeats, see [Why it checks the time](#why-it-checks-the-time). |
 | `CarPlay dropped; reconnecting` | CarPlay ended and OAL is trying again. |
 
-- **CarPlay fails as soon as Bluetooth goes off:** add a **Wait** at the start of the shortcut, or make the first one longer.
+- **CarPlay fails as soon as Bluetooth goes off:** OAL can only keep CarPlay going once its picture is on screen. BT Reset turns Bluetooth off right away, which works on the Bolt. If it is too soon for your car, add a **Wait** of a few seconds just before Bluetooth goes off.
+- **Bluetooth does not reset:** the last reset may have been less than 2 minutes ago, or a file step may need its folder chosen again.
 - **OAL never restarts CarPlay:** on some connections the iPhone closes its Bluetooth link to OAL on purpose once setup is finished. OAL leaves those sessions alone.
 - **Music still pauses repeatedly:** see [CarPlay keeps pausing](troubleshooting.md#carplay-keeps-pausing).
