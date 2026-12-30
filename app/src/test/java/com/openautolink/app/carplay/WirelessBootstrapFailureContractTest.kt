@@ -9,15 +9,21 @@ class WirelessBootstrapFailureContractTest {
         .map { File(it, "app/src/main/java/com/openautolink/app/carplay/OalCarPlayRuntime.kt") }
         .first { it.isFile }.readText()
 
-    @Test fun renderedProjectionDoesNotTurnBootstrapIoFailureIntoHandoff() {
+    /** Some phones draw CarPlay without ever finishing accessory setup, then turn Bluetooth off. */
+    @Test fun onlyAReadyRuntimeOrTheExactRenderedSessionOutlivesBluetooth() {
+        assertTrue(Regex("""fun survivesWithoutBluetooth\(\) = projection\.runtimeReady \|\|\s*deadline\.retain\(projection\.renderedWirelessProjectionOwner\(\)\)""")
+            .containsMatchIn(source))
+    }
+
+    @Test fun bootstrapIoFailureHandsOffOnlyWhatOutlivesBluetooth() {
         val catch = source.substringAfter("val frame = try { bootstrap.recv(1000) }")
             .substringBefore("if (frame != null")
-        assertTrue("Only accessory-runtime readiness can retain legacy failure handoff",
-            Regex("""catch \(failure: java\.io\.IOException\) \{\s*if \(!projection\.runtimeReady\) throw failure\s*handOffBootstrap\(\)\s*continue\s*}""").containsMatchIn(catch))
+        assertTrue("A failed Bluetooth link must still end an attempt that has nothing on screen",
+            Regex("""catch \(failure: java\.io\.IOException\) \{\s*if \(projection\.renderedSessionEnded\) break\s*if \(!survivesWithoutBluetooth\(\)\) throw failure\s*status\([^)]*\)\s*handOffBootstrap\(\)\s*continue\s*}""").containsMatchIn(catch))
     }
 
     @Test fun earlyBootstrapCloseKeepsTheOriginalReadinessRequirement() {
         assertTrue("A closed bootstrap with no qualified accessory runtime is not proof of handoff",
-            Regex("""if \(bootstrap\.isClosed\) \{\s*check\(projection\.runtimeReady\)\s*\{[^}]*}\s*handOffBootstrap\(\)\s*}""").containsMatchIn(source))
+            Regex("""if \(bootstrap\.isClosed\) \{\s*check\(survivesWithoutBluetooth\(\)\)\s*\{[^}]*}\s*handOffBootstrap\(\)\s*}""").containsMatchIn(source))
     }
 }

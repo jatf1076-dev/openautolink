@@ -32,6 +32,7 @@ import com.shilapi.xcertplay.iap2.session.Iap2Session
 import com.shilapi.xcertplay.mfi.Iap2MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.LocalMfiAuthenticationClient
 import com.shilapi.xcertplay.transport.BluetoothRfcommDuplexStream
+import com.shilapi.xcertplay.transport.BluetoothRfcommStreamException
 import com.shilapi.xcertplay.transport.Iap2IdentificationClient
 import com.shilapi.xcertplay.transport.Iap2IdentificationConfig
 import com.shilapi.xcertplay.transport.Iap2WirelessIdentification
@@ -268,13 +269,22 @@ class OalCarPlayRuntime internal constructor(
             Unit
         }
 
+        /**
+         * Closing the iAP2 link reports again how it ended: "iAP2 link ended" for a clean EOF, or a broken
+         * read or write once the phone turns Bluetooth off. Neither is a failure to close.
+         */
+        private fun isWireEnd(error: Throwable): Boolean = (error is EOFException ||
+            (error is IOException && error.message == "iAP2 link ended") ||
+            (error is BluetoothRfcommStreamException &&
+                (error.operation == BluetoothRfcommStreamException.Operation.READ ||
+                    error.operation == BluetoothRfcommStreamException.Operation.WRITE))) &&
+            error.suppressed.all(::isWireEnd)
+
         override fun close() {
             var failure: Exception? = null
             fun attempt(allowHistoricalEof: Boolean = false, action: () -> Unit) {
                 try { action() } catch (error: Exception) {
-                    // The iAP2 link reports a clean wire EOF as the finite "iAP2 link ended" error.
-                    if (allowHistoricalEof && error.suppressed.isEmpty() && (error is EOFException ||
-                            (error is IOException && error.message == "iAP2 link ended"))) return
+                    if (allowHistoricalEof && isWireEnd(error)) return
                     val prior = failure
                     if (prior == null) failure = error else if (prior !== error) prior.addSuppressed(error)
                 }
@@ -665,8 +675,13 @@ class OalCarPlayRuntime internal constructor(
             handoff = true
             status("CarPlay bootstrap retired · authenticated AirPlay session retained; HFP unchanged")
         }
+        // Bluetooth only starts CarPlay. A phone already drawing over Wi-Fi keeps going without it.
+        fun survivesWithoutBluetooth() = projection.runtimeReady ||
+            deadline.retain(projection.renderedWirelessProjectionOwner())
         while (!canceled.get()) {
             active()
+            // Waiting out the startup limit here would only leave the last picture frozen.
+            if (projection.renderedSessionEnded) break
             if (!wasReady && !deadline.retaining) admitSelectedPeer()
             projection.hotspotPortFailure?.let { failure ->
                 hotspotPortStatus(failure.diagnostic)
@@ -703,7 +718,9 @@ class OalCarPlayRuntime internal constructor(
             }
             if (handoff) { Thread.sleep(100); continue }
             val frame = try { bootstrap.recv(1000) } catch (failure: java.io.IOException) {
-                if (!projection.runtimeReady) throw failure
+                if (projection.renderedSessionEnded) break
+                if (!survivesWithoutBluetooth()) throw failure
+                status("CarPlay Bluetooth link ended; keeping the Wi-Fi session")
                 handOffBootstrap()
                 continue
             }
@@ -717,7 +734,7 @@ class OalCarPlayRuntime internal constructor(
                 if (response != null && selectedPeerStartsAllowed()) { bootstrap.send(response, 5000); status("CarPlay endpoint reply id=${frame.messageId} result=sent") }
             }
             if (bootstrap.isClosed) {
-                check(projection.runtimeReady) { "Bootstrap closed before wireless authentication" }
+                check(survivesWithoutBluetooth()) { "Bootstrap closed before wireless authentication" }
                 handOffBootstrap()
             }
         }

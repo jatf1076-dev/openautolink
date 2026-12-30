@@ -41,6 +41,8 @@ data class CarPlayUiState(
     val cluster: CarPlayClusterStatus = CarPlayClusterStatus(),
     /** A working session ended by itself, rather than by Stop or lost app protection. */
     val endedUnexpectedly: Boolean = false,
+    /** Changes with every connection attempt, so a new one cannot be mistaken for the one it replaced. */
+    val attemptId: Long = 0,
 ) {
     val waitingForVideo: Boolean get() = selected && busy && videoWaitActive && failure == null &&
         evidence.telemetry?.presentationRendered != true
@@ -81,6 +83,9 @@ class CarPlayCoordinator(
         val quietStartupFailure: Boolean) {
         // Sticky for this attempt: the end marker clears the live evidence but not this fact.
         var established = false
+        // Fixed before cleanup, because releasing our own foreground service also cancels the attempt.
+        var endedByItself = false
+        val endedUnexpectedly get() = established && endedByItself
         val preserveHostOnClose = AtomicBoolean()
         val context = CarPlayAttemptContext(CarPlayHostMediaLease(
             CarPlayPlayingPublicationExperiment.snapshotMode()), captureAdmission = { !canceled.get() && sessionLease.captureAllowed() },
@@ -171,7 +176,8 @@ class CarPlayCoordinator(
             newReservation, admission, retirementAdmission, onUnestablishedEnd, disposePreparation, quietStartupFailure)
         current = attempt
         attemptEpoch++
-        publish(CarPlayUiState(selected = true, busy = true, status = "Retiring Android Auto before CarPlay"))
+        publish(CarPlayUiState(selected = true, busy = true, status = "Retiring Android Auto before CarPlay",
+            attemptId = attemptEpoch))
         worker.execute { run(attempt, factory) }
         true
     }
@@ -253,6 +259,7 @@ class CarPlayCoordinator(
             if (!attempt.canceled.get()) record(attempt, failedStatus)
             synchronized(lock) { if (current === attempt) publish(state.copy(videoWaitActive = false)) }
         } finally {
+            synchronized(lock) { attempt.endedByItself = !attempt.canceled.get() }
             // An accepted candidate may never reach the runtime factory. Revoke its untouched socket here.
             runCatching { attempt.disposePreparation?.invoke() }
             if (attempt.aaRetirementMayHaveBegun && !attempt.preserveHostOnClose.get()) attempt.cancelRetainedHost()
@@ -260,7 +267,7 @@ class CarPlayCoordinator(
                 finishAttempt(attempt)
                 val resumeAa = synchronized(lock) {
                     current === attempt && publishFinishedAttempt(attempt,
-                        if (attempt.canceled.get()) "CarPlay stopped · reconnect or Return to Android Auto" else failedStatus ?: "CarPlay ended · reconnect or Return to Android Auto",
+                        if (!attempt.endedByItself) "CarPlay stopped · reconnect or Return to Android Auto" else failedStatus ?: "CarPlay ended · reconnect or Return to Android Auto",
                         allowFallback = true)
                 }
                 if (resumeAa) runCatching { attempt.onUnestablishedEnd?.invoke(attempt.aaRetirementAcknowledged) }
@@ -268,8 +275,8 @@ class CarPlayCoordinator(
                 if (attempt.mediaBegun) attempt.context.hostMedia.record("failed", "unknown", "failed")
                 // Keep exact retiring owner/runtime for a Stop retry; never admit a successor.
                 synchronized(lock) { if (current === attempt) publish(state.copy(
-                    status = "CarPlay retirement failed · Stop again to retry",
-                    endedUnexpectedly = attempt.established && !attempt.canceled.get())) }
+                    status = "CarPlay retirement failed · Stop again to retry", evidence = CarPlayEvidence(),
+                    endedUnexpectedly = attempt.endedUnexpectedly)) }
             }
         }
     }
@@ -286,7 +293,7 @@ class CarPlayCoordinator(
         } else {
             current = null
             publish(state.copy(busy = false, evidence = CarPlayEvidence(), status = status,
-                endedUnexpectedly = attempt.established && !attempt.canceled.get()))
+                endedUnexpectedly = attempt.endedUnexpectedly))
         }
         return released && yieldToAa
     }
@@ -388,6 +395,7 @@ class CarPlayCoordinator(
         com.openautolink.app.voice.ProjectionVoiceAssistantRouter.clear(attempt)
         attempt.preserveHostOnClose.set(preserveClusterHostForReconnect)
         attempt.canceled.set(true)
+        attempt.endedByItself = false
         attempt.sessionLease.revokeCapture()
         attempt.runtime?.cancel()
         publish(state.copy(videoWaitActive = false,

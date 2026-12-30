@@ -11,6 +11,12 @@ internal class WirelessProjectionDeadline(private val startedNs: Long) {
 
     fun retains(current: Any?): Boolean = current != null && retainedOwner === current
 
+    /** Keeps an already rendering owner without its Bluetooth link; false when nothing is rendering. */
+    fun retain(current: Any?): Boolean {
+        if (current != null && retainedOwner == null) retainedOwner = current
+        return retains(current)
+    }
+
     fun poll(nowNs: Long, renderedOwner: () -> Any?): Decision {
         if (retaining) return if (retains(renderedOwner())) Decision.WAIT else Decision.END
         if (nowNs - startedNs < TimeUnit.SECONDS.toNanos(120)) return Decision.WAIT

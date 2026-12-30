@@ -33,7 +33,12 @@ class CarPlayDropReconnectTest {
         var calls = 0
         val returns = MutableStateFlow(0)
         var onReconnect: () -> Unit = { state.value = connecting }
-        val subject = CarPlayDropReconnect(state, { gate }, { epoch }, { epoch++; calls++; onReconnect() }, returns, { scope.currentTime })
+        val subject = CarPlayDropReconnect(state, { gate }, { epoch }, {
+            epoch++; calls++
+            val before = state.value
+            onReconnect()
+            if (state.value !== before) state.value = state.value.copy(attemptId = calls.toLong())
+        }, returns, { scope.currentTime })
         init { scope.backgroundScope.launch { subject.run() } }
     }
 
@@ -139,7 +144,7 @@ class CarPlayDropReconnectTest {
         val f = Fixture(this)
         f.onReconnect = {
             f.state.value = connecting
-            backgroundScope.launch { delay(500); f.state.value = failed(CarPlayFailureKind.BOOTSTRAP_IDENTIFICATION) }
+            backgroundScope.launch { delay(500); f.state.value = failed(CarPlayFailureKind.BOOTSTRAP_IDENTIFICATION).copy(attemptId = f.state.value.attemptId) }
         }
         runCurrent()
         f.state.value = dropped

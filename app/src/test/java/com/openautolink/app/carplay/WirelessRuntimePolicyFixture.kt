@@ -33,6 +33,7 @@ class WirelessRuntimePolicyFixture(context: Context) : AutoCloseable {
     val bootstrapRetired = java.util.concurrent.atomic.AtomicBoolean()
     val entered = CountDownLatch(1)
     val resume = CountDownLatch(1)
+    val channel = mockk<Iap2Session>(relaxed = true)
     val runtime: OalCarPlayRuntime
     init {
         val nic = NetworkInterface.getNetworkInterfaces().toList().first { n ->
@@ -52,7 +53,6 @@ class WirelessRuntimePolicyFixture(context: Context) : AutoCloseable {
             runCatching { readerRelease.close() }
             runCatching { readerInput.close() }
         }
-        val channel = mockk<Iap2Session>(relaxed = true)
         val ctx = mockk<Context>(relaxed = true)
         every { ctx.noBackupFilesDir } returns context.noBackupFilesDir
         every { ctx.applicationContext } returns ctx

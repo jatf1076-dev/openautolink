@@ -223,6 +223,10 @@ class ProjectionReceiver(
                 (!requireAccessoryReady || (runtimeOwner === it && runtimeReady))
         }
     }
+    private val renderedSession = java.util.concurrent.atomic.AtomicReference<AirPlaySession?>()
+    /** The phone session whose picture was last on screen has closed. */
+    @Volatile var renderedSessionEnded: Boolean = false
+        private set
     @Volatile var bluetoothHandoffRequested: Boolean = false
         private set
     @Volatile var runtimeReady: Boolean = false
@@ -437,10 +441,13 @@ class ProjectionReceiver(
             runCatching { tunnels[session]?.close() }
             if (runtimeOwner === session) runtimeReady = false
             if (active === session) { active = null; telemetry.retire() }
+            if (renderedSession.get() === session) renderedSessionEnded = true
             status("media stage=session-ended")
         }
         override fun onVideoFrameRendered(session: AirPlaySession) {
-            if (!closed.get() && session in sessions) { active = session; status("media stage=video-first-frame-confirmed count=1") }
+            if (!closed.get() && session in sessions) {
+                active = session; renderedSession.set(session); status("media stage=video-first-frame-confirmed count=1")
+            }
         }
         override fun onHostUiRequested(session: AirPlaySession) {
             if (!canRequestHostUi(session)) return

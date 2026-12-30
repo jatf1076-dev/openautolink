@@ -71,6 +71,23 @@ class CarPlayReceiverMediaControlTest {
             assertNull(receiver.renderedWirelessProjectionOwner())
         } finally { engine.onTeardown(session, 110); receiver.close(); assertTrue(receiver.awaitClosed(3000)) }
     }
+    @Test fun onlyTheSessionThatWasOnScreenReportsThatThePictureEnded() {
+        val receiver = receiver(wired = false)
+        val listener = receiver.javaClass.declaredFields.map { it.isAccessible = true; it.get(receiver) }
+            .filterIsInstance<com.shilapi.xcertplay.airplay.AirPlaySessionListener>().first()
+        val setup = mock(AirPlaySession::class.java)
+        val playing = mock(AirPlaySession::class.java)
+        try {
+            admit(receiver, setup)
+            listener.onSessionEnded(setup)
+            assertFalse("a phone that never drew anything may still come back", receiver.renderedSessionEnded)
+            admit(receiver, playing)
+            listener.onVideoFrameRendered(playing)
+            assertFalse(receiver.renderedSessionEnded)
+            listener.onSessionEnded(playing)
+            assertTrue(receiver.renderedSessionEnded)
+        } finally { receiver.close(); assertTrue(receiver.awaitClosed(3000)) }
+    }
     @Test fun deadlineProofDoesNotSurvivePrimaryReplacementOrTeardownOnTheSameSession() {
         val receiver = receiver(wired = false)
         val engine = field(receiver, "engine").get(receiver) as com.shilapi.xcertplay.airplay.CarPlayMediaEngine

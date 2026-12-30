@@ -278,6 +278,24 @@ class CarPlayStartupLinkRuntimeTest {
         }
     }
 
+    /** A phone that turns Bluetooth off breaks the read instead of ending it. */
+    @Test fun aBrokenBluetoothReadDoesNotLookLikeAFailedCleanup() {
+        val f = StartupLinkFixture()
+        val next = StartupLinkFixture("AA:BB:CC:DD:EE:11", f.adapter).withStreams()
+        every { f.socket.inputStream } returns object : InputStream() {
+            override fun read(): Int = throw IOException("bt socket closed, read return: -1")
+        }
+        every { f.socket.outputStream } returns ByteArrayOutputStream()
+        withWirelessAdmission(f) {
+            f.runtime(null).use { runtime ->
+                val result = runtime.openAuthenticatedBootstrap(f.adapter, listOf(f.address, next.address), { true }) { address, session ->
+                    if (address == f.address) session.awaitReady(5_000)
+                }
+                assertEquals(next.address, result?.address)
+            }
+        }
+    }
+
     @Test fun historicalEofThrownByCloseDoesNotWaiveExactSessionAcknowledgement() {
         val f = StartupLinkFixture()
         val sessionFacade = mockk<Iap2Session>()

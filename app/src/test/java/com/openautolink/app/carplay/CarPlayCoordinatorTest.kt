@@ -126,6 +126,35 @@ class CarPlayCoordinatorTest {
         } finally { coordinator.close() }
     }
 
+    /** On the car, stopping our own foreground service reports lost protection before release returns. */
+    @Test fun releasingItsOwnForegroundServiceDoesNotMakeADropLookLikeStop() {
+        val leases = CarPlaySessionLeaseSource {
+            object : CarPlaySessionLease {
+                private var lost: () -> Unit = {}
+                override fun onProtectionLost(callback: () -> Unit) { lost = callback }
+                override fun releaseAndAwait() = lost()
+            }
+        }
+        val idle = CountDownLatch(1)
+        val last = java.util.concurrent.atomic.AtomicReference(CarPlayUiState())
+        val coordinator = CarPlayCoordinator(CarPlayOwnership(), {}, leases) { last.set(it); if (!it.busy) idle.countDown() }
+        try {
+            assertTrue(coordinator.connect(true) { report ->
+                object : CarPlayRuntime {
+                    override fun run() {
+                        report("media stage=video-first-frame-confirmed count=1")
+                        throw java.io.IOException("Bluetooth link ended")
+                    }
+                    override fun cancel() {}
+                    override fun close() {}
+                }
+            })
+            assertTrue(idle.await(5, TimeUnit.SECONDS))
+            assertTrue(last.get().toString(), last.get().endedUnexpectedly)
+            assertFalse(last.get().status, last.get().status.startsWith("CarPlay stopped"))
+        } finally { coordinator.close() }
+    }
+
     @Test fun delayedPermissionRetiresOnlyItsOriginalAaOwnerAtTheActualStopBoundary() {
         fun trySwitch(replace: Boolean) {
             val original = Any()

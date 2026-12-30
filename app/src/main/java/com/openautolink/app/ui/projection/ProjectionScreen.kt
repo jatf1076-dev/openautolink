@@ -436,14 +436,17 @@ fun ProjectionScreen(
             // Same exact parent and constraints as CarPlayProjectionLayer, above settings chrome.
             if (showCarPlaySafeEditor) carPlaySafeEditorOverlay { showCarPlaySafeEditor = false }
         }
-        if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker &&
-            (!carPlayState.busy || carPlayReconnectAttempt != null) &&
-            !carPlayState.evidence.videoRendered && (carPlayState.failure == null || carPlayReconnectAttempt != null)) {
-            Box(Modifier.fillMaxSize()) {
-                val attempt = carPlayReconnectAttempt
-                if (attempt != null) CarPlayReconnectingPanel(attempt, viewModel::cancelCarPlayReconnect,
+        val reconnectAttempt = carPlayReconnectAttempt
+        if (reconnectAttempt != null) {
+            if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker &&
+                !carPlayState.evidence.videoRendered) Box(Modifier.fillMaxSize()) {
+                CarPlayReconnectingPanel(reconnectAttempt, viewModel::cancelCarPlayReconnect,
                     Modifier.align(Alignment.Center))
-                else CarPlayRecoveryPanel(
+            }
+        } else if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker && !carPlayState.busy &&
+            !carPlayState.evidence.videoRendered && carPlayState.failure == null) {
+            Box(Modifier.fillMaxSize()) {
+                CarPlayRecoveryPanel(
                     guidance = carPlayStartupGuidance ?: if (carPlayWakeReconnect) "CarPlay didn’t resume after the car turned on."
                         else "Keep your iPhone nearby with Bluetooth and Wi-Fi on.",
                     enabled = savedWirelessIphoneAvailable,
