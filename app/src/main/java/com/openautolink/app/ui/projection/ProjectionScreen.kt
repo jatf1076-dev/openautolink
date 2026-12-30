@@ -65,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -406,6 +407,20 @@ fun ProjectionScreen(
                 showSettings = showSettings, showDiagnostics = showDiagnostics,
                 onSettings = { showSettings = true },
             )
+            com.openautolink.app.chargeprep.CarChargingButton(
+                visible = carPlayState.evidence.videoRendered && settingsSaveMessage == null &&
+                    !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
+            )
+            val chargerContext = LocalContext.current
+            val findChargerEnabled by remember(chargerContext) {
+                com.openautolink.app.data.AppPreferences.getInstance(chargerContext).chargePrepCarPlay
+            }.collectAsStateWithLifecycle(false)
+            val carPlayNavigating by com.openautolink.app.cluster.ClusterNavigationState.routeActive
+                .collectAsStateWithLifecycle()
+            if (findChargerEnabled) com.openautolink.app.chargeprep.CarPlayChargerControls(
+                navigating = carPlayNavigating,
+                visible = carPlayState.evidence.videoRendered && !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
+            )
             if (!showSettings && !showDiagnostics && !showCarPlaySafeEditor) settingsSaveMessage?.let {
                 SettingsSaveNotice(it, settingsSaveNoticeExpanded, viewModel::expandSettingsSaveNotice,
                     Modifier.align(Alignment.TopEnd))
@@ -474,8 +489,12 @@ fun ProjectionScreen(
         // modes; only the renderRect changes between them, which makes
         // auto-DPI track displayMode automatically.
         val panelDpi = androidx.compose.ui.platform.LocalConfiguration.current.densityDpi
+        // The measurement and the Fill-mode surface below must share this
+        // overhang, or the phone's margins stop matching what we clip.
+        val borderTrim = AndroidAutoBorderTrim.resolve(
+            uiState.aaBorderTrimPx, uiState.videoScalingMode, uiState.driveSide)
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().overhang(borderTrim)
         ) {
             val rrW = constraints.maxWidth
             val rrH = constraints.maxHeight
@@ -572,7 +591,10 @@ fun ProjectionScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
+                        .overhang(borderTrim)
                 ) {
+                    // Includes any border-trim overhang, so slightly larger
+                    // than the visible area when that setting is on.
                     val parentWPx = constraints.maxWidth
                     val parentHPx = constraints.maxHeight
 
@@ -877,6 +899,40 @@ fun ProjectionScreen(
             onUpload = viewModel::uploadLogsNow,
             onSimulateIgnition = viewModel::simulateIgnitionCycle,
         )
+
+        com.openautolink.app.chargeprep.CarChargingButton(
+            visible = uiState.sessionState == SessionState.STREAMING && settingsSaveMessage == null &&
+                !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
+        )
+        val chargePrepContext = LocalContext.current
+        val chargePrepEnabled by remember(chargePrepContext) {
+            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepButton
+        }.collectAsStateWithLifecycle(false)
+        val chargePrepAuto by remember(chargePrepContext) {
+            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAuto
+        }.collectAsStateWithLifecycle(false)
+        val chargePrepAutoDriving by remember(chargePrepContext) {
+            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAutoDriving
+        }.collectAsStateWithLifecycle(false)
+        val chargePrepOtherApps by remember(chargePrepContext) {
+            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepOtherApps
+        }.collectAsStateWithLifecycle(false)
+        val energyForecast by com.openautolink.app.cluster.ClusterNavigationState.vehicleEnergyForecast
+            .collectAsStateWithLifecycle()
+        val maneuver = uiState.maneuver
+        if (chargePrepEnabled && maneuver != null && uiState.sessionState == SessionState.STREAMING &&
+            !showSettings && !showDiagnostics && !showCarPlaySafeEditor) {
+            com.openautolink.app.chargeprep.ChargePrepControls(
+                destination = maneuver.destination,
+                powerKw = com.openautolink.app.chargeprep.ChargePrepHandoff.ratedPowerKw(energyForecast),
+                includeOtherApps = chargePrepOtherApps,
+                autoSend = {
+                    if (chargePrepAuto) com.openautolink.app.chargeprep.ChargePrepAutoSend(
+                        maneuver.destination, maneuver.destDistanceMeters, energyForecast,
+                        whileDriving = chargePrepAutoDriving, nextTurnMeters = maneuver.distanceMeters)
+                },
+            )
+        }
 
         // Settings overlay — slides in from left, video keeps playing underneath
         AnimatedVisibility(

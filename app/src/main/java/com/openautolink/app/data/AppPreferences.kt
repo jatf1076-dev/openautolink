@@ -304,6 +304,7 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
         val AA_WIDTH_MARGIN = intPreferencesKey("aa_width_margin")
         val AA_HEIGHT_MARGIN = intPreferencesKey("aa_height_margin")
         val AA_AUTO_MARGINS = booleanPreferencesKey("aa_auto_margins")
+        val AA_BORDER_TRIM_PX = intPreferencesKey("aa_border_trim_px")
         val AA_PIXEL_ASPECT = intPreferencesKey("aa_pixel_aspect")
         val AA_TARGET_LAYOUT_WIDTH_DP = intPreferencesKey("aa_target_layout_width_dp")
         val AA_VIEWING_DISTANCE_MM = intPreferencesKey("aa_viewing_distance_mm")
@@ -462,6 +463,12 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
         // EV_DRIVING_MODE: "derived" | "manual" | "multiplier"
         val EV_TUNING_ENABLED = booleanPreferencesKey("ev_tuning_enabled")
         val EV_LEARN_EVALUATION_ENABLED = booleanPreferencesKey("ev_learn_evaluation_enabled")
+        val CHARGE_PREP_BUTTON = booleanPreferencesKey("charge_prep_button")
+        val CHARGE_PREP_AUTO_DRIVING = booleanPreferencesKey("charge_prep_auto_driving")
+        val CHARGE_PREP_AUTO = booleanPreferencesKey("charge_prep_auto")
+        val CHARGE_PREP_CAR_SCREEN = booleanPreferencesKey("charge_prep_car_screen")
+        val CHARGE_PREP_CARPLAY = booleanPreferencesKey("charge_prep_carplay")
+        val CHARGE_PREP_OTHER_APPS = booleanPreferencesKey("charge_prep_other_apps")
         val EV_DRIVING_MODE = stringPreferencesKey("ev_driving_mode")
         val EV_DRIVING_WH_PER_KM = intPreferencesKey("ev_driving_wh_per_km")
         val EV_DRIVING_MULTIPLIER_PCT = intPreferencesKey("ev_driving_multiplier_pct")
@@ -560,6 +567,9 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
         // exactly the user-set width/height margin values (or 0 for no
         // margins, letting the panel stretch the full codec frame).
         const val DEFAULT_AA_AUTO_MARGINS = true
+        // Panel pixels of Android Auto's own card border to push off-screen. 0 = off.
+        const val DEFAULT_AA_BORDER_TRIM_PX = 0
+        const val MAX_AA_BORDER_TRIM_PX = 40
         const val DEFAULT_AA_PIXEL_ASPECT = -1  // -1 = auto-compute from display/video AR in crop mode
         const val DEFAULT_AA_TARGET_LAYOUT_WIDTH_DP = 0  // 0 = disabled (use DPI slider directly)
         // Viewing distance from driver eye to display, in millimetres. GM
@@ -885,6 +895,10 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
         prefs[AA_AUTO_MARGINS] ?: DEFAULT_AA_AUTO_MARGINS
     }
 
+    val aaBorderTrimPx: Flow<Int> = dataStore.data.map { prefs ->
+        (prefs[AA_BORDER_TRIM_PX] ?: DEFAULT_AA_BORDER_TRIM_PX).coerceIn(0, MAX_AA_BORDER_TRIM_PX)
+    }
+
     val aaPixelAspect: Flow<Int> = dataStore.data.map { prefs ->
         prefs[AA_PIXEL_ASPECT] ?: DEFAULT_AA_PIXEL_ASPECT
     }
@@ -1096,6 +1110,10 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setAaAutoMargins(value: Boolean) {
         dataStore.edit { it[AA_AUTO_MARGINS] = value }
+    }
+
+    suspend fun setAaBorderTrimPx(value: Int) {
+        dataStore.edit { it[AA_BORDER_TRIM_PX] = value.coerceIn(0, MAX_AA_BORDER_TRIM_PX) }
     }
 
     suspend fun setAaPixelAspect(value: Int) {
@@ -1589,6 +1607,42 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
     /** Local comparison only; never migrated from wire tuning or upload consent. */
     val evLearnEvaluationEnabled: Flow<Boolean> = dataStore.data.map { p ->
         p[EV_LEARN_EVALUATION_ENABLED] == true
+    }
+
+    val chargePrepButton: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_BUTTON] == true }
+
+    val chargePrepAuto: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_AUTO] == true }
+
+    suspend fun setChargePrepAuto(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_AUTO] = enabled }
+    }
+
+    val chargePrepAutoDriving: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_AUTO_DRIVING] == true }
+
+    suspend fun setChargePrepAutoDriving(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_AUTO_DRIVING] = enabled }
+    }
+
+    val chargePrepOtherApps: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_OTHER_APPS] == true }
+
+    suspend fun setChargePrepOtherApps(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_OTHER_APPS] = enabled }
+    }
+
+    val chargePrepCarPlay: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_CARPLAY] == true }
+
+    suspend fun setChargePrepCarPlay(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_CARPLAY] = enabled }
+    }
+
+    val chargePrepCarScreen: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_CAR_SCREEN] == true }
+
+    suspend fun setChargePrepCarScreen(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_CAR_SCREEN] = enabled }
+    }
+
+    suspend fun setChargePrepButton(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_BUTTON] = enabled }
     }
 
     suspend fun setEvLearnEvaluationEnabled(enabled: Boolean) {
