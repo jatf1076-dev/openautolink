@@ -944,6 +944,9 @@ private fun DebugTab(debug: DebugProbeState, viewModel: DiagnosticsViewModel) {
         // Car-property enumeration — what VHAL properties is our UID allowed to see
         Spacer(modifier = Modifier.height(24.dp))
         CarPropertyEnumerationSection(debug, viewModel)
+
+        Spacer(modifier = Modifier.height(24.dp))
+        ChargePrepSection(debug, viewModel)
     }
 }
 
@@ -1253,6 +1256,80 @@ private fun CarPropertyEnumerationSection(
                             "${e.valueType.padEnd(10)} ${if (e.isVendor) "VENDOR " else "       "} ${e.name}",
                         style = MaterialTheme.typography.bodySmall,
                         color = color,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// --- Charge-Prep (battery preconditioning) reachability probe ---
+// Answers, on the real vehicle, whether OAL can reach a charge-prep trigger. The GM app
+// uses a uBus RPC or a vendor VHAL write, both needing signature/privileged access OAL
+// lacks; the only path reachable here is a writable charge-prep property, if this vehicle
+// exposes one at a granted access level. Read-only probe — it does not write to the car.
+
+@Composable
+private fun ChargePrepSection(
+    debug: DebugProbeState,
+    viewModel: DiagnosticsViewModel,
+) {
+    SectionHeader("Charge Prep (battery preconditioning)")
+    Text(
+        "Checks whether OAL can reach a battery-preconditioning trigger on this vehicle. " +
+            "GM's own trigger needs privileged access this app doesn't hold; this probes for a " +
+            "writable charge-prep property as the only non-privileged path. Read-only.",
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+
+    androidx.compose.material3.FilledTonalButton(
+        onClick = { viewModel.probeChargePrep() },
+        enabled = !debug.chargePrepRunning,
+        modifier = Modifier.padding(16.dp),
+    ) {
+        Text(if (debug.chargePrepRunning) "Probing…" else "Probe Charge Prep")
+    }
+
+    debug.chargePrep?.let { cap ->
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text("Car API connected: ${cap.carConnected}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Writable trigger candidate: ${if (cap.writableCandidates.isNotEmpty()) "YES (${cap.writableCandidates.size})" else "none visible"}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (cap.writableCandidates.isNotEmpty())
+                    MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                "Configured request prop writable: ${if (cap.hasConfiguredWritable) "YES" else "no"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (cap.hasConfiguredWritable)
+                    MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text("Status property readable: ${if (cap.canReadStatus) "yes" else "no"}",
+                style = MaterialTheme.typography.bodySmall)
+            Text("Battery temp readable: ${if (cap.canObserveBatteryTemp) "yes" else "no"}",
+                style = MaterialTheme.typography.bodySmall)
+            cap.errorOrNull?.let {
+                Text("Error: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+            }
+            if (cap.note.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(cap.note, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            }
+            if (cap.writableCandidates.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Candidates (inspect to confirm which drives prep):",
+                    style = MaterialTheme.typography.labelMedium)
+                cap.writableCandidates.forEach { c ->
+                    Text(
+                        "${c.access.padEnd(11)} ${c.areaType.padEnd(8)} ${c.valueType.padEnd(10)} " +
+                            "${if (c.isVendor) "VENDOR " else "       "} 0x${c.propertyId.toString(16)} ${c.name}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
                         fontFamily = FontFamily.Monospace,
                     )
                 }

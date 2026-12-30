@@ -142,6 +142,9 @@ data class DebugProbeState(
     // Car-property enumeration: what VHAL properties are visible to our UID
     val carPropEnum: com.openautolink.app.diagnostics.CarPropertyEnumerator.Result? = null,
     val carPropEnumRunning: Boolean = false,
+    // Charge-prep (battery preconditioning) reachability probe
+    val chargePrep: com.openautolink.app.energy.ChargePrepController.Capability? = null,
+    val chargePrepRunning: Boolean = false,
 )
 
 data class DiagnosticsUiState(
@@ -772,6 +775,18 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             _debugProbe.value = _debugProbe.value.copy(
                 carPropEnum = result,
                 carPropEnumRunning = false,
+            )
+        }
+    }
+
+    fun probeChargePrep() {
+        if (_debugProbe.value.chargePrepRunning) return
+        _debugProbe.value = _debugProbe.value.copy(chargePrepRunning = true)
+        viewModelScope.launch {
+            val cap = com.openautolink.app.energy.ChargePrepController.probe(getApplication())
+            _debugProbe.value = _debugProbe.value.copy(
+                chargePrep = cap,
+                chargePrepRunning = false,
             )
         }
     }

@@ -36,14 +36,23 @@ object ChargePrepController {
     const val VALUE_ON = 2
 
     /**
-     * Confirmed charge-prep request property IDs to write, most-specific first.
+     * Candidate charge-prep request property IDs to write, most-specific first.
      *
-     * Empty until confirmed on a real vehicle: GM strips VHAL field names and the
-     * charge-soon request is a vendor property whose numeric ID is not present in the
-     * decompiled app. Populate from [probe] findings. When empty, [requestChargePrep]
-     * refuses unless given an explicit id.
+     * 0x2140117B is the default propId of the GM app's HighVoltageDCFastChargeSoonRequest
+     * (decompiled: default 557846907). It is a GM VENDOR property (group nibble 0x2), so a
+     * write very likely needs CAR_VENDOR_EXTENSION, which OAL does not hold — [probe]
+     * confirms on-vehicle whether it is actually visible/writable. Add further confirmed IDs
+     * here. When none is writable, [requestChargePrep] refuses unless given an explicit id.
      */
-    val CANDIDATE_REQUEST_PROPERTY_IDS: List<Int> = emptyList()
+    val CANDIDATE_REQUEST_PROPERTY_IDS: List<Int> = listOf(
+        0x2140117B, // HighVoltageDCFastChargeSoonRequest (charge-soon / BEV heat request)
+    )
+
+    /**
+     * GM HighVoltageBatteryPreconditioningStatus VHAL property (decompiled: default
+     * 557846912 = 0x21401180). Read-only status; value maps to BatteryPreconditioningStatus.
+     */
+    const val PRECONDITIONING_STATUS_PROPERTY_ID = 0x21401180
 
     /**
      * EV property IDs OAL already reads (see VehicleDataForwarderImpl). Used to flag a
@@ -79,6 +88,8 @@ object ChargePrepController {
         val writableCandidates: List<Candidate>,
         /** True if any CANDIDATE_REQUEST_PROPERTY_IDS entry is present and writable. */
         val hasConfiguredWritable: Boolean,
+        /** Whether the GM preconditioning-status property is visible for read-back. */
+        val canReadStatus: Boolean,
         /** Whether battery temperature is readable, to observe preconditioning effect. */
         val canObserveBatteryTemp: Boolean,
         val note: String,
@@ -121,6 +132,7 @@ object ChargePrepController {
                 carConnected = enum.carConnected,
                 writableCandidates = emptyList(),
                 hasConfiguredWritable = false,
+                canReadStatus = false,
                 canObserveBatteryTemp = false,
                 note = "Property enumeration returned nothing.",
                 errorOrNull = enum.errorOrNull,
@@ -133,6 +145,7 @@ object ChargePrepController {
             it.propertyId in CANDIDATE_REQUEST_PROPERTY_IDS &&
                 (it.access == "WRITE" || it.access == "READ_WRITE")
         }
+        val canStatus = enum.entries.any { it.propertyId == PRECONDITIONING_STATUS_PROPERTY_ID }
         val canTemp = enum.entries.any { it.propertyId == EV_BATTERY_AVERAGE_TEMPERATURE }
         val note = buildString {
             if (candidates.isEmpty()) {
@@ -148,9 +161,10 @@ object ChargePrepController {
                         "CANDIDATE_REQUEST_PROPERTY_IDS. "
                 )
             }
+            if (canStatus) append("Preconditioning status property is visible for read-back. ")
             if (!canTemp) append("Battery temperature not readable, so prep effect can't be observed via temp.")
         }.trim()
-        Capability(enum.carConnected, candidates, hasConfigured, canTemp, note, null)
+        Capability(enum.carConnected, candidates, hasConfigured, canStatus, canTemp, note, null)
     }
 
     /**

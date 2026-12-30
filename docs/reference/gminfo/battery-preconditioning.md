@@ -52,6 +52,18 @@ GM's vendor VHAL bridges this to mechanism (1) internally. Vendor property
 **writes** normally require `android.car.permission.CAR_VENDOR_EXTENSION`
 (signature|privileged).
 
+Concrete property IDs from the decompiled app (both GM VENDOR properties, group
+nibble `0x2`):
+
+| Purpose | Field | Default propId |
+|---------|-------|----------------|
+| Request (write) | `HighVoltageDCFastChargeSoonRequest` | `557846907` = `0x2140117B` |
+| Status (read) | `HighVoltageBatteryPreconditioningStatus` | `557846912` = `0x21401180` |
+
+These are seeded into `ChargePrepController` as the first write candidate and the
+status read ID. Being in the `0x2…` vendor group, a write almost certainly needs
+`CAR_VENDOR_EXTENSION` — `probe()` confirms visibility/writability on the vehicle.
+
 ## Status read-back
 
 - Topic: `battery#BatteryPreconditioning`
