@@ -99,6 +99,33 @@ class CarPlayCoordinatorTest {
         assertFalse(endState(established = false, stop = false).endedUnexpectedly)
     }
 
+    @Test fun aDropWhoseCleanupFailsStillAsksForReconnect_andReconnectFinishesTheCleanup() {
+        val stuck = CountDownLatch(1)
+        val restarted = CountDownLatch(1)
+        val closes = AtomicInteger()
+        val coordinator = CarPlayCoordinator(ownership = CarPlayOwnership(), retireAndroidAuto = {},
+            retireAndroidAutoIfAdmitted = { admitted -> admitted() },
+            onState = { if (it.endedUnexpectedly) stuck.countDown() })
+        try {
+            assertTrue(coordinator.connect(true) { report ->
+                object : CarPlayRuntime {
+                    override fun run() { report("media stage=video-first-frame-confirmed count=1") }
+                    override fun cancel() {}
+                    override fun close() { check(closes.incrementAndGet() > 1) { "first cleanup fails" } }
+                }
+            })
+            assertTrue(stuck.await(5, TimeUnit.SECONDS))
+            assertTrue(coordinator.reconnectFromOwnerReceipt(coordinator.ownerReceipt(), { true }, { true }) { _, _ ->
+                object : CarPlayRuntime {
+                    override fun run() { restarted.countDown() }
+                    override fun cancel() {}
+                    override fun close() {}
+                }
+            })
+            assertTrue(restarted.await(5, TimeUnit.SECONDS))
+        } finally { coordinator.close() }
+    }
+
     @Test fun delayedPermissionRetiresOnlyItsOriginalAaOwnerAtTheActualStopBoundary() {
         fun trySwitch(replace: Boolean) {
             val original = Any()

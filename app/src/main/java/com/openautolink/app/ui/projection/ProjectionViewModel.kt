@@ -1588,11 +1588,28 @@ class ProjectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Counts phones reconnecting to the car's own Bluetooth. OAL's CarPlay link does not raise these events. */
+    private val phoneBluetoothReturns = MutableStateFlow(0)
+
+    init {
+        (application as? com.openautolink.app.OalApplication)?.carBluetoothConnectionObserver?.let { observer ->
+            viewModelScope.launch {
+                var connected = observer.observation.value.observedConnectedDevices
+                observer.observation.collect { observed ->
+                    val now = observed.observedConnectedDevices
+                    if ((now - connected).isNotEmpty()) phoneBluetoothReturns.value++
+                    connected = now
+                }
+            }
+        }
+    }
+
     private val carPlayDropReconnect = CarPlayDropReconnect(
         state = _carPlayState,
         gate = ::carPlayDropReconnectGate,
         commandEpoch = wirelessCommandEpoch::get,
         reconnect = { requestWirelessCarPlayReconnect(carPlayCoordinator.ownerReceipt()).invoke() },
+        phoneReturns = phoneBluetoothReturns,
         now = SystemClock::elapsedRealtime,
         log = { DiagnosticLog.i("carplay", it) },
     )
@@ -1601,13 +1618,35 @@ class ProjectionViewModel(application: Application) : AndroidViewModel(applicati
 
     init { viewModelScope.launch { carPlayDropReconnect.run() } }
 
-    private fun carPlayDropReconnectGate(): CarPlayDropReconnect.Gate = when {
-        com.openautolink.app.input.IgnitionMonitor.isOffOrLocked() || phoneSwitchInFlight || usbOwnsProjection() ||
-            !_carPlayState.value.selected || hasAdmittedAndroidAuto() ||
-            !preferences.projectionConnectionPolicy.wirelessAllowed ||
-            !permitsWireless(WirelessDriveChoice.Phone.CARPLAY) -> CarPlayDropReconnect.Gate.STOP
-        reconnectBlocked() -> CarPlayDropReconnect.Gate.WAIT
-        else -> CarPlayDropReconnect.Gate.RETRY
+    private var lastCarPlayReconnectHold: String? = null
+
+    private fun carPlayDropReconnectGate(): CarPlayDropReconnect.Gate {
+        val stop = when {
+            com.openautolink.app.input.IgnitionMonitor.isOffOrLocked() -> "ignition-off"
+            phoneSwitchInFlight -> "phone-switch"
+            usbOwnsProjection() -> "usb"
+            !_carPlayState.value.selected -> "carplay-not-selected"
+            hasAdmittedAndroidAuto() -> "android-auto"
+            !preferences.projectionConnectionPolicy.wirelessAllowed -> "wireless-off"
+            !permitsWireless(WirelessDriveChoice.Phone.CARPLAY) -> "other-phone-chosen"
+            else -> null
+        }
+        val wait = if (stop != null) null else when {
+            gmPhones?.hasActiveHfpAudio == true -> "phone-audio"
+            com.shilapi.xcertplay.media.MicrophoneCaptureFence.projectionPaused() -> "microphone"
+            reconnectBlocked() -> "call-or-usb-prompt"
+            else -> null
+        }
+        val hold = stop?.let { "stopped reason=$it" } ?: wait?.let { "waiting reason=$it" }
+        if (hold != lastCarPlayReconnectHold) {
+            lastCarPlayReconnectHold = hold
+            DiagnosticLog.i("carplay", "CarPlay reconnect ${hold ?: "clear to try"}")
+        }
+        return when {
+            stop != null -> CarPlayDropReconnect.Gate.STOP
+            wait != null -> CarPlayDropReconnect.Gate.WAIT
+            else -> CarPlayDropReconnect.Gate.RETRY
+        }
     }
 
     fun cancelCarPlayReconnect() {

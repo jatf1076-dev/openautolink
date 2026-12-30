@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- When a working wireless CarPlay session drops by itself, OAL now tries to reconnect up to five times instead of waiting for a tap, including while driving. It waits during calls and stops if you choose **Stop trying**, stop CarPlay, switch phones or turn the car off. Not yet vehicle-validated. USB CarPlay and Android Auto are unchanged.
+- When a working wireless CarPlay session drops by itself, OAL now tries to reconnect up to ten times instead of waiting for a tap, including while driving, and starts again when the iPhone's Bluetooth reconnects to the car. OAL now also notices within about 15 seconds when the iPhone leaves Wi-Fi without warning. It waits during calls and stops if you choose **Stop trying**, stop CarPlay, switch phones or turn the car off. Not yet vehicle-validated. USB CarPlay and Android Auto are unchanged.
 
 ## 0.1.637 — Keep wireless CarPlay connected when guidance starts
 

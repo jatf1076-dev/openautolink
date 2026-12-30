@@ -267,7 +267,9 @@ class CarPlayCoordinator(
             } catch (_: Exception) {
                 if (attempt.mediaBegun) attempt.context.hostMedia.record("failed", "unknown", "failed")
                 // Keep exact retiring owner/runtime for a Stop retry; never admit a successor.
-                synchronized(lock) { if (current === attempt) publish(state.copy(status = "CarPlay retirement failed · Stop again to retry")) }
+                synchronized(lock) { if (current === attempt) publish(state.copy(
+                    status = "CarPlay retirement failed · Stop again to retry",
+                    endedUnexpectedly = attempt.established && !attempt.canceled.get())) }
             }
         }
     }

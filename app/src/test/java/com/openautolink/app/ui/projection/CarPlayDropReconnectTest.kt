@@ -6,6 +6,7 @@ import com.openautolink.app.carplay.CarPlayFailureUi
 import com.openautolink.app.carplay.CarPlayUiState
 import com.openautolink.app.ui.projection.CarPlayDropReconnect.Gate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -30,8 +31,9 @@ class CarPlayDropReconnectTest {
         var gate = Gate.RETRY
         var epoch = 0L
         var calls = 0
+        val returns = MutableStateFlow(0)
         var onReconnect: () -> Unit = { state.value = connecting }
-        val subject = CarPlayDropReconnect(state, { gate }, { epoch }, { epoch++; calls++; onReconnect() }, { scope.currentTime })
+        val subject = CarPlayDropReconnect(state, { gate }, { epoch }, { epoch++; calls++; onReconnect() }, returns, { scope.currentTime })
         init { scope.backgroundScope.launch { subject.run() } }
     }
 
@@ -51,13 +53,13 @@ class CarPlayDropReconnectTest {
         assertEquals(1, f.calls)
     }
 
-    @Test fun givesUpAfterFiveFailedAttempts() = runTest {
+    @Test fun givesUpAfterTheLastAttempt() = runTest {
         val f = Fixture(this)
         f.onReconnect = { f.state.value = failed(CarPlayFailureKind.BOOTSTRAP_IDENTIFICATION) }
         runCurrent()
         f.state.value = dropped
         advanceTimeBy(1_000_000)
-        assertEquals(5, f.calls)
+        assertEquals(10, f.calls)
         assertNull(f.subject.attempt.value)
     }
 
@@ -67,7 +69,7 @@ class CarPlayDropReconnectTest {
         runCurrent()
         f.state.value = dropped
         advanceTimeBy(1_000_000)
-        assertEquals(5, f.calls)
+        assertEquals(10, f.calls)
     }
 
     @Test fun anotherCommandEndsIt() = runTest {
@@ -112,26 +114,67 @@ class CarPlayDropReconnectTest {
 
     @Test fun aFailureThatNeedsTheDriverIsNotRetried() = runTest {
         val f = Fixture(this)
-        f.onReconnect = { f.state.value = failed(CarPlayFailureKind.RUNTIME_AUTHENTICATION) }
+        f.onReconnect = { f.state.value = failed(CarPlayFailureKind.ADMISSION_POLICY) }
         runCurrent()
         f.state.value = dropped
         advanceTimeBy(1_000_000)
         assertEquals(1, f.calls)
     }
 
+    @Test fun phoneBluetoothComingBackAfterGivingUpStartsAgain() = runTest {
+        val f = Fixture(this)
+        f.onReconnect = { f.state.value = failed(CarPlayFailureKind.BOOTSTRAP_IDENTIFICATION) }
+        runCurrent()
+        f.state.value = dropped
+        advanceTimeBy(1_000_000)
+        assertEquals(10, f.calls)
+        f.onReconnect = { f.state.value = playing }
+        f.returns.value++
+        advanceTimeBy(5_000)
+        assertEquals(11, f.calls)
+        assertNull(f.subject.attempt.value)
+    }
+
+    @Test fun phoneBluetoothComingBackSkipsALongPause() = runTest {
+        val f = Fixture(this)
+        f.onReconnect = {
+            f.state.value = connecting
+            backgroundScope.launch { delay(500); f.state.value = failed(CarPlayFailureKind.BOOTSTRAP_IDENTIFICATION) }
+        }
+        runCurrent()
+        f.state.value = dropped
+        advanceTimeBy(75_000) // Now inside the second 30 second pause.
+        val before = f.calls
+        f.returns.value++
+        advanceTimeBy(3_000)
+        assertEquals(before + 1, f.calls)
+    }
+
+    @Test fun phoneBluetoothDoesNotUndoStop_norDisturbAWorkingSession() = runTest {
+        val f = Fixture(this)
+        runCurrent()
+        f.returns.value++
+        advanceTimeBy(100_000)
+        assertEquals("working", 0, f.calls)
+        f.state.value = dropped
+        advanceTimeBy(1_000)
+        f.epoch++
+        advanceTimeBy(1_000)
+        f.returns.value++
+        advanceTimeBy(100_000)
+        assertEquals("stopped", 0, f.calls)
+    }
+
     @Test fun aFlappingLinkSharesItsAttempts_butAStableOneStartsFresh() = runTest {
         val f = Fixture(this)
         f.onReconnect = { f.state.value = playing }
         runCurrent()
-        repeat(8) { f.state.value = dropped; advanceTimeBy(40_000) }
-        assertEquals(5, f.calls)
-        f.state.value = playing
-        runCurrent()
+        repeat(20) { f.state.value = dropped; advanceTimeBy(50_000) }
+        assertEquals("shared", 10, f.calls)
+        f.state.value = playing // The driver reconnected it.
+        advanceTimeBy(5_000)
         f.state.value = dropped
-        advanceTimeBy(40_000)
-        assertEquals("a later connection starts fresh", 6, f.calls)
-        advanceTimeBy(60_000)
-        repeat(5) { f.state.value = dropped; advanceTimeBy(100_000) }
-        assertEquals(11, f.calls)
+        advanceTimeBy(5_000)
+        assertEquals("fresh", 11, f.calls)
     }
 }

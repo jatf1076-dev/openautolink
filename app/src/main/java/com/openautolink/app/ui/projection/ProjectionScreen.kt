@@ -436,7 +436,8 @@ fun ProjectionScreen(
             // Same exact parent and constraints as CarPlayProjectionLayer, above settings chrome.
             if (showCarPlaySafeEditor) carPlaySafeEditorOverlay { showCarPlaySafeEditor = false }
         }
-        if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker && !carPlayState.busy &&
+        if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker &&
+            (!carPlayState.busy || carPlayReconnectAttempt != null) &&
             !carPlayState.evidence.videoRendered && (carPlayState.failure == null || carPlayReconnectAttempt != null)) {
             Box(Modifier.fillMaxSize()) {
                 val attempt = carPlayReconnectAttempt

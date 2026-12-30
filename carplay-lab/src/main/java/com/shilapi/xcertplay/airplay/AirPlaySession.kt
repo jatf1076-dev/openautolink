@@ -620,8 +620,13 @@ class AirPlaySession @JvmOverloads constructor(
             ),
         )
 
+    /** Set while the phone has ended every stream but left this connection open. Control thread only. */
+    private var teardownDeadlineNs: Long? = null
+
     private fun runControl() {
         socket.tcpNoDelay = true
+        if (socketBinding != null)
+            listener.onDebugLog("BENCH_DIAG controlPeerLiveness=${ControlPeerLiveness.enable(socket)}")
         val input = BufferedInputStream(socket.getInputStream())
         val output = BufferedOutputStream(socket.getOutputStream())
         var accumulated = ByteArray(0)
@@ -629,6 +634,11 @@ class AirPlaySession @JvmOverloads constructor(
         var closeReason = "session closed"
         try {
             while (!closed.get()) {
+                teardownDeadlineNs?.let { deadline ->
+                    val leftMs = (deadline - System.nanoTime()) / 1_000_000
+                    if (leftMs <= 0) throw java.net.SocketTimeoutException("no streams after teardown")
+                    socket.soTimeout = leftMs.toInt().coerceAtLeast(1)
+                }
                 val count = input.read(buffer)
                 if (count < 0) {
                     listener.onDebugLog("BENCH_DIAG controlPeerEOF")
@@ -728,7 +738,10 @@ class AirPlaySession @JvmOverloads constructor(
             (!pairVerify.isVerified || socketBinding != null && !controlAuthenticated))
             return RtspMessage.Response(status = 403)
         when (request.method) {
-            "SETUP" -> return handleSetup(request)
+            "SETUP" -> {
+                if (teardownDeadlineNs != null) { teardownDeadlineNs = null; socket.soTimeout = 0 }
+                return handleSetup(request)
+            }
             "RECORD" -> {
                 val timingReady = ntp.isSynced
                 listener.onDebugLog("BENCH_DIAG recordTiming synced=$timingReady matchedResponses=${ntp.matchedResponses}")
@@ -1009,6 +1022,8 @@ class AirPlaySession @JvmOverloads constructor(
         if (types == null) {
             activeStreams.toList().forEach { media.onTeardown(this, it) }
             activeStreams.clear()
+            if (socketBinding != null)
+                teardownDeadlineNs = System.nanoTime() + ControlPeerLiveness.TEARDOWN_GRACE_MS * 1_000_000L
         } else {
             types.forEach { type -> if (activeStreams.remove(type)) media.onTeardown(this, type) }
         }

@@ -70,6 +70,29 @@ class AirPlayHotspotSetupTest {
         }
     }
 
+    @Test fun phoneThatEndsEverythingButKeepsTheConnectionOpenIsClosed_andAFreshSetupKeepsIt() {
+        fun exercise(setUpAgain: Boolean) {
+            val tcp = ServerSocket(0, 2, local).use { it.localPort }
+            val udp = DatagramSocket(InetSocketAddress(local, 0)).use { it.localPort }
+            withSession(listOf(tcp), listOf(udp)) { session, phone, secrets, _ ->
+                val command = Wire(phone, secrets.control)
+                command.send("TEARDOWN")
+                assertEquals("200", command.read().path)
+                if (setUpAgain) { command.send("SETUP", mapOf("streams" to emptyList<Any>())); command.read() }
+                phone.soTimeout = ControlPeerLiveness.TEARDOWN_GRACE_MS + 2_000
+                if (setUpAgain) {
+                    assertThrows(java.net.SocketTimeoutException::class.java) { phone.getInputStream().read() }
+                    assertFalse(session.isClosed)
+                } else {
+                    assertEquals(-1, phone.getInputStream().read())
+                    assertTrue(session.isClosed)
+                }
+            }
+        }
+        exercise(setUpAgain = false)
+        exercise(setUpAgain = true)
+    }
+
     @Test fun disabledAudioLeavesExactEventScreenAndDataPortsAvailableWithoutOpeningAudio() {
         exerciseAudioChoice(config().copy(disableAudioOutput = true))
     }
