@@ -1284,6 +1284,18 @@ private fun ChargePrepSection(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
 
+    // Opens the GM Charging screen (one tap from Settings -> DC Fast Charge). Uses an
+    // exported GM activity, so no special permission — does not start prep by itself.
+    val chargePrepContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.FilledTonalButton(
+        onClick = {
+            com.openautolink.app.energy.GmChargingLauncher.openChargingScreen(chargePrepContext)
+        },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+    ) {
+        Text("Open GM Charging app")
+    }
+
     androidx.compose.material3.FilledTonalButton(
         onClick = { viewModel.probeChargePrep() },
         enabled = !debug.chargePrepRunning,
