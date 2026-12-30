@@ -51,6 +51,7 @@ class CarPlayDropReconnectWiringTest {
     private val log = CopyOnWriteArrayList<String>()
     /** A phone with Bluetooth off: dialing it hangs until the socket is closed. */
     @Volatile private var dialing: () -> Unit = {}
+    @Volatile private var phoneBluetoothOn = false
     private lateinit var vm: ProjectionViewModel
     private val coordinator get() = ProjectionViewModel::class.java.getDeclaredField("carPlayCoordinator")
         .apply { isAccessible = true }.get(vm) as CarPlayCoordinator
@@ -75,8 +76,11 @@ class CarPlayDropReconnectWiringTest {
             every { createRfcommSocketToServiceRecord(any()) } answers {
                 val closed = CountDownLatch(1)
                 mockk<BluetoothSocket>(relaxed = true) {
+                    val open = phoneBluetoothOn
+                    every { isConnected } returns open
                     every { connect() } answers {
                         dialing()
+                        if (open) return@answers
                         closed.await(30, TimeUnit.SECONDS)
                         throw java.io.IOException("read failed, socket might closed or timeout")
                     }
@@ -154,12 +158,20 @@ class CarPlayDropReconnectWiringTest {
         vm.onCarPlaySurfaceAvailable(mockk { every { isValid } returns true })
     }
 
+    @Volatile private var loseBluetooth: () -> Unit = {}
+
     /** One working session that ends when released. */
     private fun play(): CountDownLatch {
         val drop = CountDownLatch(1)
         assertTrue(coordinator.connect(true) { report ->
             object : CarPlayRuntime {
-                override fun run() { report("media stage=video-first-frame-confirmed count=1"); drop.await() }
+                override val phoneBluetoothAddress = "AA:BB:CC:DD:EE:10"
+                override fun run() {
+                    report("media stage=video-first-frame-confirmed count=1")
+                    loseBluetooth = { report(CARPLAY_BLUETOOTH_ENDED) }
+                    drop.await()
+                }
+                override fun finish() { drop.countDown() }
                 override fun cancel() {}
                 override fun close() { drop.countDown() }
             }
@@ -189,6 +201,22 @@ class CarPlayDropReconnectWiringTest {
         assertTrue(vm.carPlayState.value.attemptId > hanging.attemptId)
         assertTrue(log.toString(), log.any { it.startsWith("CarPlay reconnect attempt 2 of") })
         assertFalse(log.toString(), log.any { it.contains("result=stopped") })
+    }
+
+    @Test fun turningThePhonesBluetoothOffAndOnKeepsCarPlayUntilItIsBack_thenReconnects() {
+        val dialed = java.util.concurrent.atomic.AtomicInteger()
+        dialing = { dialed.incrementAndGet() }
+        setup()
+        play()
+        val first = vm.carPlayState.value.attemptId
+        loseBluetooth()
+        await("the missing phone is dialed again") { dialed.get() == 3 }
+        assertTrue("CarPlay plays on", vm.carPlayState.value.evidence.videoRendered)
+        assertEquals(first, vm.carPlayState.value.attemptId)
+        phoneBluetoothOn = true
+        await("CarPlay makes room") { vm.carPlayBluetoothRestart.value == first && vm.carPlayReconnectAttempt.value == 1 }
+        await("a new connection starts") { vm.carPlayState.value.attemptId > first }
+        assertTrue(log.toString(), log.any { it.startsWith("CarPlay reconnect attempt 1 of") })
     }
 
     @Test fun stopIsNotUndone() {

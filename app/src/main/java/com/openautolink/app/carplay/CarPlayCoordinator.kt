@@ -21,6 +21,10 @@ interface CarPlayRuntime : Closeable {
     fun steeringMedia(index: Int): Boolean = false
     /** Route AAOS's assistant gesture to the exact live CarPlay session, if it exists. */
     fun requestVoiceAssistant(): Boolean = false
+    /** Nonblocking. Lets [run] return as if the phone had left, so the session counts as dropped, not stopped. */
+    fun finish() {}
+    /** The phone this session started from. In memory only: never log or store it. */
+    val phoneBluetoothAddress: String? get() = null
 }
 
 /** Safe memory-only UI receipt: never retain an exception, cause or diagnostic message. */
@@ -363,6 +367,15 @@ class CarPlayCoordinator(
         if (closed || attempt.canceled.get()) return@synchronized false
         attempt.runtime?.steeringMedia(index) == true
     }
+
+    /** Ends a working session the way a drop does, so the automatic reconnect brings it back. */
+    fun endForReconnect(attemptId: Long) = synchronized(lock) { liveAttempt(attemptId)?.runtime?.finish(); Unit }
+
+    fun phoneBluetoothAddress(attemptId: Long): String? =
+        synchronized(lock) { liveAttempt(attemptId)?.runtime?.phoneBluetoothAddress }
+
+    private fun liveAttempt(attemptId: Long): Attempt? =
+        current?.takeIf { !closed && !it.canceled.get() && state.attemptId == attemptId }
 
     /** Called at UI sampling cadence, not from media callbacks. Exact attempt gates retirement. */
     fun refreshTelemetry() = synchronized(lock) {

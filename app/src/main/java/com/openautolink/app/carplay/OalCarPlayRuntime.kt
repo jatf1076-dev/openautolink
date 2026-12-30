@@ -87,6 +87,9 @@ class OalCarPlayRuntime internal constructor(
 ) : CarPlayRuntime {
     private val displayOfferLease = displayOfferStore.begin()
     private val canceled = AtomicBoolean()
+    @Volatile private var finishing = false
+    @Volatile override var phoneBluetoothAddress: String? = null
+        private set
     private val resourcesLock = Any()
     private val closeLock = Any()
     private val resources = mutableListOf<AutoCloseable>()
@@ -558,6 +561,7 @@ class OalCarPlayRuntime internal constructor(
         fun admitSelectedPeer() = admitPeer(selectedPhoneAddress)
         fun selectedPeerStartsAllowed() = peerStartsAllowed(selectedPhoneAddress)
         admitSelectedPeer()
+        phoneBluetoothAddress = selectedPhoneAddress
         val useCarBluetoothAudio = config.useCarBluetoothAudio && hotspotPorts != null
         if (useCarBluetoothAudio) {
             val lease = checkNotNull(attemptContext?.hostMedia) { "Car Bluetooth audio needs an owned attempt" }
@@ -681,7 +685,7 @@ class OalCarPlayRuntime internal constructor(
         while (!canceled.get()) {
             active()
             // Waiting out the startup limit here would only leave the last picture frozen.
-            if (projection.renderedSessionEnded) break
+            if (projection.renderedSessionEnded || finishing) break
             if (!wasReady && !deadline.retaining) admitSelectedPeer()
             projection.hotspotPortFailure?.let { failure ->
                 hotspotPortStatus(failure.diagnostic)
@@ -720,7 +724,7 @@ class OalCarPlayRuntime internal constructor(
             val frame = try { bootstrap.recv(1000) } catch (failure: java.io.IOException) {
                 if (projection.renderedSessionEnded) break
                 if (!survivesWithoutBluetooth()) throw failure
-                status("CarPlay Bluetooth link ended; keeping the Wi-Fi session")
+                status(CARPLAY_BLUETOOTH_ENDED)
                 handOffBootstrap()
                 continue
             }
@@ -735,6 +739,7 @@ class OalCarPlayRuntime internal constructor(
             }
             if (bootstrap.isClosed) {
                 check(survivesWithoutBluetooth()) { "Bootstrap closed before wireless authentication" }
+                status(CARPLAY_BLUETOOTH_ENDED)
                 handOffBootstrap()
             }
         }
@@ -768,6 +773,7 @@ class OalCarPlayRuntime internal constructor(
         presentationWorker.shutdownNow()
         receiver?.revokePendingAdmission()
     }
+    override fun finish() { finishing = true }
     override fun requestVoiceAssistant(): Boolean = !canceled.get() && receiver?.requestVoiceAssistant() == true
     override fun steeringMedia(index: Int): Boolean = !canceled.get() && receiver?.steeringMedia(index) == true
     override fun close() = synchronized(closeLock) {

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- When a working wireless CarPlay session drops by itself, OAL now tries to reconnect up to ten times instead of waiting for a tap, including while driving, and starts again when the iPhone's Bluetooth reconnects to the car. Losing the iPhone's Bluetooth link no longer closes CarPlay that is still playing over Wi-Fi. OAL now also notices within about 15 seconds when the iPhone leaves Wi-Fi without warning. It waits during calls and stops if you choose **Stop trying**, stop CarPlay, switch phones or turn the car off. Not yet vehicle-validated. USB CarPlay and Android Auto are unchanged.
+- When a working wireless CarPlay session drops by itself, OAL now tries to reconnect up to ten times instead of waiting for a tap, including while driving, and starts again when the iPhone's Bluetooth reconnects to the car. Losing the iPhone's Bluetooth link no longer closes CarPlay that is still playing over Wi-Fi. When the iPhone's Bluetooth comes back but it does not rejoin the car's Bluetooth by itself, OAL restarts CarPlay once so that it can. OAL now also notices within about 15 seconds when the iPhone leaves Wi-Fi without warning. It waits during calls and stops if you choose **Stop trying**, stop CarPlay, switch phones or turn the car off. Not yet vehicle-validated. USB CarPlay and Android Auto are unchanged.
 
 ## 0.1.637 — Keep wireless CarPlay connected when guidance starts
 

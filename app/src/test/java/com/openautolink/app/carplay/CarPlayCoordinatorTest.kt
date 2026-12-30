@@ -99,6 +99,39 @@ class CarPlayCoordinatorTest {
         assertFalse(endState(established = false, stop = false).endedUnexpectedly)
     }
 
+    @Test fun endingForReconnectCountsAsADrop_butOnlyForTheSessionItNames() {
+        val done = CountDownLatch(1)
+        val running = CountDownLatch(1)
+        val idle = CountDownLatch(1)
+        val last = java.util.concurrent.atomic.AtomicReference(CarPlayUiState())
+        val coordinator = CarPlayCoordinator(ownership = CarPlayOwnership(), retireAndroidAuto = {},
+            onState = { last.set(it); if (!it.busy) idle.countDown() })
+        try {
+            assertTrue(coordinator.connect(true) { report ->
+                object : CarPlayRuntime {
+                    override val phoneBluetoothAddress = "fixture-phone"
+                    override fun run() {
+                        report("media stage=video-first-frame-confirmed count=1")
+                        running.countDown()
+                        done.await(5, TimeUnit.SECONDS)
+                    }
+                    override fun finish() = done.countDown()
+                    override fun cancel() {}
+                    override fun close() {}
+                }
+            })
+            assertTrue(running.await(5, TimeUnit.SECONDS))
+            val id = last.get().attemptId
+            coordinator.endForReconnect(id - 1)
+            assertNull(coordinator.phoneBluetoothAddress(id - 1))
+            assertFalse(idle.await(100, TimeUnit.MILLISECONDS))
+            assertEquals("fixture-phone", coordinator.phoneBluetoothAddress(id))
+            coordinator.endForReconnect(id)
+            assertTrue(idle.await(5, TimeUnit.SECONDS))
+            assertTrue(last.get().toString(), last.get().endedUnexpectedly)
+        } finally { done.countDown(); coordinator.close() }
+    }
+
     @Test fun aDropWhoseCleanupFailsStillAsksForReconnect_andReconnectFinishesTheCleanup() {
         val stuck = CountDownLatch(1)
         val restarted = CountDownLatch(1)

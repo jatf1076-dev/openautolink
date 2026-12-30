@@ -21,6 +21,8 @@ internal class CarPlayDropReconnect(
     private val reconnect: () -> Unit,
     private val phoneReturns: StateFlow<Int>,
     private val now: () -> Long,
+    /** Longer first pause while the phone rejoins the car's Bluetooth, which it does not do during CarPlay. */
+    private val settleMs: () -> Long = { 0L },
     private val log: (String) -> Unit = {},
 ) {
     enum class Gate {
@@ -64,7 +66,7 @@ internal class CarPlayDropReconnect(
             takePhoneReturn()
             if (used >= DELAYS_MS.size) return Result.EXHAUSTED
             _attempt.value = used + 1
-            if (!pause(DELAYS_MS[used], command)) return Result.STOPPED
+            if (!pause(maxOf(DELAYS_MS[used], settleMs()), command)) return Result.STOPPED
             if (state.value.evidence.videoRendered) return Result.RECOVERED // A slow try got there meanwhile.
             used++
             log("CarPlay reconnect attempt $used of ${DELAYS_MS.size}")

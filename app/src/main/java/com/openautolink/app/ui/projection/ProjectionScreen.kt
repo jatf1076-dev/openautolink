@@ -104,9 +104,11 @@ private fun CarPlayRecoveryPanel(
 }
 
 @Composable
-internal fun CarPlayReconnectingPanel(attempt: Int, onStop: () -> Unit, modifier: Modifier = Modifier) {
-    PhoneConnectionPanel("CarPlay disconnected",
-        "Reconnecting automatically (try $attempt of ${CarPlayDropReconnect.DELAYS_MS.size}). " +
+internal fun CarPlayReconnectingPanel(attempt: Int, onStop: () -> Unit, modifier: Modifier = Modifier,
+    forBluetooth: Boolean = false) {
+    PhoneConnectionPanel(if (forBluetooth) "Reconnecting your iPhone" else "CarPlay disconnected",
+        (if (forBluetooth) "Your iPhone’s Bluetooth is back on. CarPlay is restarting so the iPhone can rejoin the car. "
+            else "Reconnecting automatically (try $attempt of ${CarPlayDropReconnect.DELAYS_MS.size}). ") +
             "The picture behind this message may be out of date.",
         additional = listOf(PhoneConnectionAction("Stop trying", onStop)),
         modifier = modifier.testTag("carPlayReconnecting"))
@@ -235,6 +237,7 @@ fun ProjectionScreen(
     val carPlayStartupGuidance by viewModel.carPlayStartupGuidance.collectAsStateWithLifecycle()
     val savedWirelessIphoneAvailable by viewModel.savedWirelessIphoneAvailable.collectAsStateWithLifecycle()
     val carPlayReconnectAttempt by viewModel.carPlayReconnectAttempt.collectAsStateWithLifecycle()
+    val carPlayBluetoothRestart by viewModel.carPlayBluetoothRestart.collectAsStateWithLifecycle()
     val carPlayWakeReconnect by viewModel.carPlayWakeReconnect.collectAsStateWithLifecycle()
     val settingsSaveMessage by viewModel.settingsSaveMessage.collectAsStateWithLifecycle()
     val settingsSaveNoticeExpanded by viewModel.settingsSaveNoticeExpanded.collectAsStateWithLifecycle()
@@ -441,7 +444,7 @@ fun ProjectionScreen(
             if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker &&
                 !carPlayState.evidence.videoRendered) Box(Modifier.fillMaxSize()) {
                 CarPlayReconnectingPanel(reconnectAttempt, viewModel::cancelCarPlayReconnect,
-                    Modifier.align(Alignment.Center))
+                    Modifier.align(Alignment.Center), forBluetooth = carPlayBluetoothRestart == carPlayState.attemptId)
             }
         } else if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker && !carPlayState.busy &&
             !carPlayState.evidence.videoRendered && carPlayState.failure == null) {

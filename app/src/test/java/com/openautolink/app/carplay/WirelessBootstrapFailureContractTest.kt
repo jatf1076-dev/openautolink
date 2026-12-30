@@ -24,6 +24,6 @@ class WirelessBootstrapFailureContractTest {
 
     @Test fun earlyBootstrapCloseKeepsTheOriginalReadinessRequirement() {
         assertTrue("A closed bootstrap with no qualified accessory runtime is not proof of handoff",
-            Regex("""if \(bootstrap\.isClosed\) \{\s*check\(survivesWithoutBluetooth\(\)\)\s*\{[^}]*}\s*handOffBootstrap\(\)\s*}""").containsMatchIn(source))
+            Regex("""if \(bootstrap\.isClosed\) \{\s*check\(survivesWithoutBluetooth\(\)\)\s*\{[^}]*}\s*status\([^)]*\)\s*handOffBootstrap\(\)\s*}""").containsMatchIn(source))
     }
 }

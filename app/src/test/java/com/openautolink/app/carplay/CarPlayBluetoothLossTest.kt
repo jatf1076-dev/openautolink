@@ -84,4 +84,15 @@ class CarPlayBluetoothLossTest {
         assertFalse(run.isAlive)
         assertNull(f.failure.get())
     }
+
+    @Test fun finishingAfterBluetoothIsLostReturnsLikeADropAndNamesThePhoneToRedial() = fixture { f ->
+        f.phone(rendering = { true }, bluetoothLost = true)
+        val run = f.start()
+        await("Bluetooth link retires: ${f.failure.get()} ${f.lastStatus.get()}") { f.bootstrapRetired.get() }
+        assertEquals("AA:BB:CC:DD:EE:10", f.runtime.phoneBluetoothAddress)
+        f.runtime.finish()
+        run.join(5_000)
+        assertFalse(run.isAlive)
+        assertNull(f.failure.get())
+    }
 }

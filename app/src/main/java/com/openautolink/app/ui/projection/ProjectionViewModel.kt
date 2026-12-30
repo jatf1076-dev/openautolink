@@ -1604,6 +1604,23 @@ class ProjectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private val carPlayBluetoothReturn = CarPlayBluetoothReturn(
+        state = _carPlayState,
+        phoneReturns = phoneBluetoothReturns,
+        canRestart = { carPlayDropReconnectGate() == CarPlayDropReconnect.Gate.RETRY },
+        dial = { attempt ->
+            carPlayCoordinator.phoneBluetoothAddress(attempt)?.let { address ->
+                com.openautolink.app.carplay.CarPlayStartupLink.openFirst(getApplication(), listOf(address),
+                    connectTimeoutMs = 10_000) { _carPlayState.value.attemptId == attempt }
+            }
+        },
+        endCarPlay = { attempt -> carPlayCoordinator.endForReconnect(attempt) },
+        now = SystemClock::elapsedRealtime,
+        log = { DiagnosticLog.i("carplay", it) },
+    )
+    /** The session OAL ended so the iPhone could rejoin the car's Bluetooth, until the next one starts. */
+    val carPlayBluetoothRestart = carPlayBluetoothReturn.restartedAttempt
+
     private val carPlayDropReconnect = CarPlayDropReconnect(
         state = _carPlayState,
         gate = ::carPlayDropReconnectGate,
@@ -1611,12 +1628,16 @@ class ProjectionViewModel(application: Application) : AndroidViewModel(applicati
         reconnect = { requestWirelessCarPlayReconnect(carPlayCoordinator.ownerReceipt()).invoke() },
         phoneReturns = phoneBluetoothReturns,
         now = SystemClock::elapsedRealtime,
+        settleMs = carPlayBluetoothReturn::settleMs,
         log = { DiagnosticLog.i("carplay", it) },
     )
     /** Attempt number while OAL is bringing back a dropped wireless CarPlay session, else null. */
     val carPlayReconnectAttempt = carPlayDropReconnect.attempt
 
-    init { viewModelScope.launch { carPlayDropReconnect.run() } }
+    init {
+        viewModelScope.launch { carPlayDropReconnect.run() }
+        viewModelScope.launch { carPlayBluetoothReturn.run() }
+    }
 
     private var lastCarPlayReconnectHold: String? = null
 
