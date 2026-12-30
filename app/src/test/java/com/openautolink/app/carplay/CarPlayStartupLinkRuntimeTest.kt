@@ -278,18 +278,27 @@ class CarPlayStartupLinkRuntimeTest {
         }
     }
 
-    /** A phone that turns Bluetooth off breaks the read instead of ending it. */
-    @Test fun aBrokenBluetoothReadDoesNotLookLikeAFailedCleanup() {
+    /** Bluetooth can break after OAL's last read, so that closing is the first to report it. */
+    @Test fun anUnnoticedBluetoothBreakDoesNotLookLikeAFailedCleanup() {
         val f = StartupLinkFixture()
         val next = StartupLinkFixture("AA:BB:CC:DD:EE:11", f.adapter).withStreams()
+        val authenticating = CountDownLatch(1)
         every { f.socket.inputStream } returns object : InputStream() {
-            override fun read(): Int = throw IOException("bt socket closed, read return: -1")
+            override fun read(): Int {
+                check(authenticating.await(20, TimeUnit.SECONDS))
+                throw IOException("bt socket closed, read return: -1")
+            }
         }
         every { f.socket.outputStream } returns ByteArrayOutputStream()
         withWirelessAdmission(f) {
             f.runtime(null).use { runtime ->
                 val result = runtime.openAuthenticatedBootstrap(f.adapter, listOf(f.address, next.address), { true }) { address, session ->
-                    if (address == f.address) session.awaitReady(5_000)
+                    if (address == f.address) {
+                        authenticating.countDown()
+                        Thread.sleep(500) // The link's own worker sees the break; nothing reads from the session.
+                        assertFalse(session.isClosed)
+                        throw TimeoutException("identification timed out")
+                    }
                 }
                 assertEquals(next.address, result?.address)
             }

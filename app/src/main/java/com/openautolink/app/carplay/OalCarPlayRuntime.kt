@@ -270,7 +270,7 @@ class OalCarPlayRuntime internal constructor(
         }
 
         /**
-         * Closing the iAP2 link reports again how it ended: "iAP2 link ended" for a clean EOF, or a broken
+         * Closing the iAP2 link can be the first to report how it ended: "iAP2 link ended" for a clean EOF, or a broken
          * read or write once the phone turns Bluetooth off. Neither is a failure to close.
          */
         private fun isWireEnd(error: Throwable): Boolean = (error is EOFException ||
