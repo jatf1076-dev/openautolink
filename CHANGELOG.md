@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When a working wireless CarPlay session drops by itself, OAL now tries to reconnect up to five times instead of waiting for a tap, including while driving. It waits during calls and stops if you choose **Stop trying**, stop CarPlay, switch phones or turn the car off. Not yet vehicle-validated. USB CarPlay and Android Auto are unchanged.
+
 ## 0.1.637 — Keep wireless CarPlay connected when guidance starts
 
 - On car hotspots, real-time music and navigation guidance now share a control port, avoiding a port limit that could disconnect CarPlay when a voice prompt starts.

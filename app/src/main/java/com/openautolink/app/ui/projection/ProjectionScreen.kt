@@ -104,6 +104,15 @@ private fun CarPlayRecoveryPanel(
 }
 
 @Composable
+internal fun CarPlayReconnectingPanel(attempt: Int, onStop: () -> Unit, modifier: Modifier = Modifier) {
+    PhoneConnectionPanel("CarPlay disconnected",
+        "Reconnecting automatically (try $attempt of ${CarPlayDropReconnect.DELAYS_MS.size}). " +
+            "The picture behind this message may be out of date.",
+        additional = listOf(PhoneConnectionAction("Stop trying", onStop)),
+        modifier = modifier.testTag("carPlayReconnecting"))
+}
+
+@Composable
 internal fun WirelessPhoneRecoveryPanel(
     savedIphoneAvailable: Boolean,
     onRetryAndroidAuto: () -> Unit,
@@ -225,6 +234,7 @@ fun ProjectionScreen(
     val carPlayEnabled by viewModel.carPlayEnabled.collectAsStateWithLifecycle()
     val carPlayStartupGuidance by viewModel.carPlayStartupGuidance.collectAsStateWithLifecycle()
     val savedWirelessIphoneAvailable by viewModel.savedWirelessIphoneAvailable.collectAsStateWithLifecycle()
+    val carPlayReconnectAttempt by viewModel.carPlayReconnectAttempt.collectAsStateWithLifecycle()
     val carPlayWakeReconnect by viewModel.carPlayWakeReconnect.collectAsStateWithLifecycle()
     val settingsSaveMessage by viewModel.settingsSaveMessage.collectAsStateWithLifecycle()
     val settingsSaveNoticeExpanded by viewModel.settingsSaveNoticeExpanded.collectAsStateWithLifecycle()
@@ -374,7 +384,10 @@ fun ProjectionScreen(
         }
     }
 
-    if (!showSettings && !showDiagnostics && !showCarPlaySafeEditor && usbHotPlugPrompt == null && usbSwitchFailure == null &&
+    // A dropped session is retried first; its error shows only if that ends without a connection.
+    val recoveringDrop = carPlayReconnectAttempt != null || (carPlayState.busy &&
+        carPlayState.failure?.kind == com.openautolink.app.carplay.CarPlayFailureKind.RUNTIME_TRANSPORT)
+    if (!recoveringDrop && !showSettings && !showDiagnostics && !showCarPlaySafeEditor && usbHotPlugPrompt == null && usbSwitchFailure == null &&
         (carPlayState.selected || uiState.sessionState !in setOf(SessionState.CONNECTED, SessionState.STREAMING))) carPlayState.failure?.let { failure ->
         val wiredFailure = failure.kind.name.startsWith("USB_")
         OalAlertDialog(
@@ -424,9 +437,12 @@ fun ProjectionScreen(
             if (showCarPlaySafeEditor) carPlaySafeEditorOverlay { showCarPlaySafeEditor = false }
         }
         if (settingsSaveMessage == null && !showSettings && !showDiagnostics && !showUsbPicker && !carPlayState.busy &&
-            !carPlayState.evidence.videoRendered && carPlayState.failure == null) {
+            !carPlayState.evidence.videoRendered && (carPlayState.failure == null || carPlayReconnectAttempt != null)) {
             Box(Modifier.fillMaxSize()) {
-                CarPlayRecoveryPanel(
+                val attempt = carPlayReconnectAttempt
+                if (attempt != null) CarPlayReconnectingPanel(attempt, viewModel::cancelCarPlayReconnect,
+                    Modifier.align(Alignment.Center))
+                else CarPlayRecoveryPanel(
                     guidance = carPlayStartupGuidance ?: if (carPlayWakeReconnect) "CarPlay didn’t resume after the car turned on."
                         else "Keep your iPhone nearby with Bluetooth and Wi-Fi on.",
                     enabled = savedWirelessIphoneAvailable,

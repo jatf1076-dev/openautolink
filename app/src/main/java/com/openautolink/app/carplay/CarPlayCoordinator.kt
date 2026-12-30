@@ -39,6 +39,8 @@ data class CarPlayUiState(
     /** Revoked by Stop/failure, independently of the worker's retirement-in-progress busy flag. */
     val videoWaitActive: Boolean = true,
     val cluster: CarPlayClusterStatus = CarPlayClusterStatus(),
+    /** A working session ended by itself, rather than by Stop or lost app protection. */
+    val endedUnexpectedly: Boolean = false,
 ) {
     val waitingForVideo: Boolean get() = selected && busy && videoWaitActive && failure == null &&
         evidence.telemetry?.presentationRendered != true
@@ -281,7 +283,8 @@ class CarPlayCoordinator(
             publish(CarPlayUiState(failure = state.failure))
         } else {
             current = null
-            publish(state.copy(busy = false, evidence = CarPlayEvidence(), status = status))
+            publish(state.copy(busy = false, evidence = CarPlayEvidence(), status = status,
+                endedUnexpectedly = attempt.established && !attempt.canceled.get()))
         }
         return released && yieldToAa
     }

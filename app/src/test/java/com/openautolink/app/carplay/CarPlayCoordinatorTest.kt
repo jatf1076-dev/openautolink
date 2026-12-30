@@ -67,6 +67,38 @@ class CarPlayCoordinatorTest {
         }
     }
 
+    @Test fun onlyAWorkingSessionThatEndsByItselfIsUnexpected() {
+        fun endState(established: Boolean, stop: Boolean): CarPlayUiState {
+            val running = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val idle = CountDownLatch(1)
+            val last = java.util.concurrent.atomic.AtomicReference(CarPlayUiState())
+            val coordinator = CarPlayCoordinator(ownership = CarPlayOwnership(), retireAndroidAuto = {},
+                onState = { last.set(it); if (!it.busy) idle.countDown() })
+            try {
+                assertTrue(coordinator.connect(true) { report ->
+                    object : CarPlayRuntime {
+                        override fun run() {
+                            if (established) report("media stage=video-first-frame-confirmed count=1")
+                            running.countDown()
+                            check(release.await(5, TimeUnit.SECONDS))
+                            if (established) report("media stage=session-ended")
+                        }
+                        override fun cancel() {}
+                        override fun close() { release.countDown() }
+                    }
+                })
+                assertTrue(running.await(5, TimeUnit.SECONDS))
+                if (stop) coordinator.stop() else release.countDown()
+                assertTrue(idle.await(5, TimeUnit.SECONDS))
+                return last.get()
+            } finally { release.countDown(); coordinator.close() }
+        }
+        assertTrue(endState(established = true, stop = false).endedUnexpectedly)
+        assertFalse(endState(established = true, stop = true).endedUnexpectedly)
+        assertFalse(endState(established = false, stop = false).endedUnexpectedly)
+    }
+
     @Test fun delayedPermissionRetiresOnlyItsOriginalAaOwnerAtTheActualStopBoundary() {
         fun trySwitch(replace: Boolean) {
             val original = Any()

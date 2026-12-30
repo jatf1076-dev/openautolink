@@ -1588,6 +1588,33 @@ class ProjectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private val carPlayDropReconnect = CarPlayDropReconnect(
+        state = _carPlayState,
+        gate = ::carPlayDropReconnectGate,
+        commandEpoch = wirelessCommandEpoch::get,
+        reconnect = { requestWirelessCarPlayReconnect(carPlayCoordinator.ownerReceipt()).invoke() },
+        now = SystemClock::elapsedRealtime,
+        log = { DiagnosticLog.i("carplay", it) },
+    )
+    /** Attempt number while OAL is bringing back a dropped wireless CarPlay session, else null. */
+    val carPlayReconnectAttempt = carPlayDropReconnect.attempt
+
+    init { viewModelScope.launch { carPlayDropReconnect.run() } }
+
+    private fun carPlayDropReconnectGate(): CarPlayDropReconnect.Gate = when {
+        com.openautolink.app.input.IgnitionMonitor.isOffOrLocked() || phoneSwitchInFlight || usbOwnsProjection() ||
+            !_carPlayState.value.selected || hasAdmittedAndroidAuto() ||
+            !preferences.projectionConnectionPolicy.wirelessAllowed ||
+            !permitsWireless(WirelessDriveChoice.Phone.CARPLAY) -> CarPlayDropReconnect.Gate.STOP
+        reconnectBlocked() -> CarPlayDropReconnect.Gate.WAIT
+        else -> CarPlayDropReconnect.Gate.RETRY
+    }
+
+    fun cancelCarPlayReconnect() {
+        wirelessCommandEpoch.incrementAndGet()
+        carPlayCoordinator.dismissFailure()
+    }
+
     fun reconnectCarPlay() {
         val carPlay = carPlayCoordinator.ownerReceipt()
         val wired = usbCarPlayAttachment.get()?.takeIf { it.generation == usbOverrideGeneration }
