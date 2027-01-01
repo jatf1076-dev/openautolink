@@ -70,6 +70,7 @@ class ChargePrepOverlayDragTest {
         compose.waitForIdle()
     }
 
+    /** Each real overlay, one at a time because three of them start in the same area. */
     private fun movesAndStays(tag: String, by: Offset, content: @androidx.compose.runtime.Composable () -> Unit) {
         var visit by mutableIntStateOf(0)
         compose.setContent {
@@ -92,6 +93,10 @@ class ChargePrepOverlayDragTest {
         assertEquals("Restore button positions resets it", before, bounds(tag))
         assertNull("dragging never opens anything", shadowOf(app).nextStartedActivity)
     }
+
+    @Test fun chargePrepButton() = movesAndStays("chargePrepButton", Offset(-200f, 300f)) {
+        ChargePrepControls("1 Main St", 150)
+    }.also { compose.onNodeWithTag("chargePrepDialog").assertDoesNotExist() }
 
     @Test fun manualPrepButton() {
         runBlocking { AppPreferences.getInstance(app).setChargePrepCarScreen(true) }
@@ -122,10 +127,10 @@ class ChargePrepOverlayDragTest {
 
     @Test
     fun textChangeDuringADragKeepsDragging() {
-        var label by mutableStateOf("Prep")
+        var label by mutableStateOf("Charge prep")
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("screen")) {
-                DraggableOverlay("overlay_manual_prep", Alignment.TopCenter) { Text(label, Modifier.testTag("text")) }
+                DraggableOverlay("overlay_charge_prep", Alignment.TopCenter) { Text(label, Modifier.testTag("text")) }
             }
         }
         val start = bounds("text").center
@@ -133,7 +138,7 @@ class ChargePrepOverlayDragTest {
         compose.onNodeWithTag("screen").performTouchInput {
             down(start); advanceEventTime(700); moveTo(start + Offset(0f, 100f), delayMillis = 100)
         }
-        compose.runOnIdle { label = "Fast charge prep" }
+        compose.runOnIdle { label = "Find fast charger" }
         compose.onNodeWithTag("screen").performTouchInput {
             moveTo(start + Offset(0f, 200f), delayMillis = 100); up()
         }

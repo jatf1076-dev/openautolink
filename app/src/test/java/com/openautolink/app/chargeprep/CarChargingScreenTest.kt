@@ -48,7 +48,7 @@ class CarChargingScreenTest {
         val activity = Robolectric.buildActivity(CarChargingLaunchActivity::class.java).create().get()
         assertTrue(activity.isFinishing)
         assertPlain(".ui.landingcard.BaseLandingCardActivity", shadowOf(app).nextStartedActivity)
-        idle(CarChargingScreen.RETURN_DELAY_MS - 100)
+        idle(ChargePrepHandoff.RETURN_DELAY_MS - 100)
         assertNull(shadowOf(app).nextStartedActivity)
         idle(200)
         assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component?.className)
@@ -84,7 +84,7 @@ class CarChargingScreenTest {
             CarPlayForegroundVisibility.resumed(oal)
             idle(200)
             if (passing) CarPlayForegroundVisibility.paused(oal)
-            idle(CarChargingScreen.RETURN_DELAY_MS)
+            idle(ChargePrepHandoff.RETURN_DELAY_MS)
             assertEquals("passing=$passing", MainActivity::class.java.name,
                 shadowOf(app).nextStartedActivity.component?.className)
             assertNull(shadowOf(app).nextStartedActivity)
@@ -97,7 +97,7 @@ class CarChargingScreenTest {
         shadowOf(app).checkActivities(true)
         Robolectric.buildActivity(CarChargingLaunchActivity::class.java).create()
         shadowOf(app).checkActivities(false)
-        idle(CarChargingScreen.RETURN_DELAY_MS * 2)
+        idle(ChargePrepHandoff.RETURN_DELAY_MS * 2)
         assertNull(shadowOf(app).nextStartedActivity)
         assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("couldn't open"))
     }

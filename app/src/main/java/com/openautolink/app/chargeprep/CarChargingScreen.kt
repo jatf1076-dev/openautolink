@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.openautolink.app.MainActivity
 import com.openautolink.app.carplay.CarPlayForegroundVisibility
 import com.openautolink.app.data.AppPreferences
 import com.openautolink.app.diagnostics.DiagnosticLog
@@ -61,12 +60,7 @@ internal object CarChargingScreen {
         }
     } != null
 
-    fun returnIntent(context: Context): Intent = Intent(context, MainActivity::class.java).addFlags(
-        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-
     const val EXTRA_MAIN_MENU = "main_menu"
-    /** Must stay under Android's 10 s background-launch grace after an activity start. */
-    const val RETURN_DELAY_MS = 8_500L
     /** Covers a cold start of GM's app, but not a driver who has read the page and come back. */
     const val CLOSED_ITSELF_MS = 4_000L
     private const val CLOSED_ITSELF_POLL_MS = 250L
@@ -113,9 +107,9 @@ class CarChargingLaunchActivity : Activity() {
                 DiagnosticLog.i("chargeprep", "car charging screen had no last page; main menu=${opened.isSuccess}")
                 return@launch
             }
-            val returnDelay = if (lastPage) CarChargingScreen.RETURN_DELAY_MS else CarChargingScreen.MAIN_MENU_RETURN_MS
+            val returnDelay = if (lastPage) ChargePrepHandoff.RETURN_DELAY_MS else CarChargingScreen.MAIN_MENU_RETURN_MS
             delay(returnDelay - (SystemClock.uptimeMillis() - openedAt))
-            val returned = runCatching { app.startActivity(CarChargingScreen.returnIntent(app)) }
+            val returned = runCatching { app.startActivity(ChargePrepHandoff.returnIntent(app)) }
             DiagnosticLog.i("chargeprep", "return from car charging requested=${returned.isSuccess}")
         }
     }

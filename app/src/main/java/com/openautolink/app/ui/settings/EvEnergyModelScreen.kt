@@ -69,6 +69,44 @@ fun EvEnergyModelTab(
         SettingsGroup {
             Text("Fast charge prep (experimental)", style = MaterialTheme.typography.titleMedium)
             SettingsToggleRow(
+                label = "Charge prep button",
+                checked = state.chargePrepButton,
+                onCheckedChange = { viewModel.setChargePrepButton(it) },
+                controlModifier = Modifier.testTag("chargePrepSetting"),
+            ) {
+                Text("Charge prep button", style = MaterialTheme.typography.bodyLarge)
+                Text("Sends your Android Auto Google Maps route to the car’s Google Maps to warm the battery for fast " +
+                    "charging. End the car’s route when you’re done.",
+                    style = MaterialTheme.typography.bodyMedium)
+                Text("In the driver display’s Google Maps view, native Maps can stop without warning. In turn-by-turn " +
+                    "view, the style is different, so check which style is showing to tell if native Maps is still running.",
+                    Modifier.testTag("chargePrepClusterWarning"), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.chargePrepButton) SettingsToggleRow(
+                label = "Send automatically when parked",
+                checked = state.chargePrepAuto,
+                onCheckedChange = { viewModel.setChargePrepAuto(it) },
+                controlModifier = Modifier.testTag("chargePrepAutoSetting"),
+            ) {
+                Text("Send automatically when parked", style = MaterialTheme.typography.bodyLarge)
+                Text("Sends routes to fast chargers (40 kW or more) and mutes Android Auto directions. Replaces any " +
+                    "route in the car’s Maps. Sends again after the car has been turned off and on.",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.chargePrepButton && state.chargePrepAuto) SettingsToggleRow(
+                label = "Also send while driving",
+                checked = state.chargePrepAutoDriving,
+                onCheckedChange = { viewModel.setChargePrepAutoDriving(it) },
+                controlModifier = Modifier.testTag("chargePrepAutoDrivingSetting"),
+            ) {
+                Text("Also send while driving", style = MaterialTheme.typography.bodyLarge)
+                Text("Waits until your next turn is about 20 seconds away or more.",
+                    style = MaterialTheme.typography.bodyMedium)
+                Text("The car’s Maps covers your directions for up to 9 seconds. Keep your eyes on the road.",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            SettingsToggleRow(
                 label = "Manual fast charge prep button",
                 checked = state.chargePrepCarScreen,
                 onCheckedChange = { viewModel.setChargePrepCarScreen(it) },

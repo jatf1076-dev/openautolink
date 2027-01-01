@@ -42,6 +42,9 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
         val distanceUnits: String = "auto",
         val learnEvaluationEnabled: Boolean = false,
         val learnEvaluationLoaded: Boolean = false,
+        val chargePrepButton: Boolean = false,
+        val chargePrepAuto: Boolean = false,
+        val chargePrepAutoDriving: Boolean = false,
         val chargePrepCarScreen: Boolean = false,
     )
 
@@ -112,7 +115,10 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.evProfilesUpdateUrl,
                 prefs.distanceUnits,
                 prefs.evLearnEvaluationEnabled,
+                prefs.chargePrepButton,
+                prefs.chargePrepAuto,
                 prefs.chargePrepCarScreen,
+                prefs.chargePrepAutoDriving,
             ) { values: Array<Any> ->
                 UiState(
                     tuningEnabled = values[0] as Boolean,
@@ -131,7 +137,10 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
                     distanceUnits = values[12] as String,
                     learnEvaluationEnabled = values[13] as Boolean,
                     learnEvaluationLoaded = true,
-                    chargePrepCarScreen = values[14] as Boolean,
+                    chargePrepButton = values[14] as Boolean,
+                    chargePrepAuto = values[15] as Boolean,
+                    chargePrepCarScreen = values[16] as Boolean,
+                    chargePrepAutoDriving = values[17] as Boolean,
                 )
             }.collect { _state.value = it }
         }
@@ -206,6 +215,9 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setChargePrepCarScreen(v: Boolean) = viewModelScope.launch { prefs.setChargePrepCarScreen(v) }
+    fun setChargePrepAutoDriving(v: Boolean) = viewModelScope.launch { prefs.setChargePrepAutoDriving(v) }
+    fun setChargePrepAuto(v: Boolean) = viewModelScope.launch { prefs.setChargePrepAuto(v) }
+    fun setChargePrepButton(v: Boolean) = viewModelScope.launch { prefs.setChargePrepButton(v) }
     fun setTuningEnabled(v: Boolean) = viewModelScope.launch { prefs.setEvTuningEnabled(v) }
     fun setDrivingMode(v: String) = viewModelScope.launch { prefs.setEvDrivingMode(v) }
     fun setDrivingWhPerKm(v: Int) = viewModelScope.launch { prefs.setEvDrivingWhPerKm(v) }
