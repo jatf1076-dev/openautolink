@@ -161,7 +161,6 @@ internal fun ChargePrepAutoSend(
     forecast: VehicleEnergyForecast?,
     now: () -> Long = SystemClock::elapsedRealtime,
     parked: () -> Boolean = { MicrophoneDiagnosticPark.isFreshPark() },
-    whileDriving: Boolean = false,
     nextTurnMeters: Int? = null,
     speedKmh: () -> Float? = { ProcessVehicleDataRuntime.latestVehicleData()?.value?.speedKmh },
     drive: () -> Long = ChargePrepAuto::drive,
@@ -172,7 +171,6 @@ internal fun ChargePrepAutoSend(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentForecast by rememberUpdatedState(forecast)
     val currentDistance by rememberUpdatedState(destinationDistanceMeters)
-    val currentWhileDriving by rememberUpdatedState(whileDriving)
     val currentTurn by rememberUpdatedState(nextTurnMeters)
     val since = remember(address) { now() }
     LaunchedEffect(address, lifecycleOwner) {
@@ -190,7 +188,7 @@ internal fun ChargePrepAutoSend(
                     ?: (CarNavigationFocus.mapsNavigating() != true)
                 val arrived = restarted && (currentDistance ?: Int.MAX_VALUE) < ChargePrepAuto.MIN_RESEND_METERS
                 if (!carOff() && ChargePrepMute.sent.value != address && mapsFree && !arrived &&
-                    (parked() || currentWhileDriving && ChargePrepAuto.isClearAhead(currentTurn, speedKmh())) &&
+                    (parked() || ChargePrepAuto.isClearAhead(currentTurn, speedKmh())) &&
                     ChargePrepAuto.isFastCharger(currentForecast, currentDistance, since, now()) &&
                     ChargePrepAuto.canSend(address, now(), drive)) {
                     DiagnosticLog.i("chargeprep", "automatic handoff parked=${parked()} restarted=$restarted")

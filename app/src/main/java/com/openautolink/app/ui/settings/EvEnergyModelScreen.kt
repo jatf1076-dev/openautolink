@@ -84,26 +84,17 @@ fun EvEnergyModelTab(
                     style = MaterialTheme.typography.bodyMedium)
             }
             if (state.chargePrepButton) SettingsToggleRow(
-                label = "Send automatically when parked",
+                label = "Send automatically",
                 checked = state.chargePrepAuto,
                 onCheckedChange = { viewModel.setChargePrepAuto(it) },
                 controlModifier = Modifier.testTag("chargePrepAutoSetting"),
             ) {
-                Text("Send automatically when parked", style = MaterialTheme.typography.bodyLarge)
-                Text("Sends routes to fast chargers (40 kW or more) and mutes Android Auto directions. Replaces any " +
-                    "route in the car’s Maps. Sends again after the car has been turned off and on.",
+                Text("Send automatically", style = MaterialTheme.typography.bodyLarge)
+                Text("Sends routes to fast chargers (40 kW or more), in Park or while driving, and mutes Android Auto " +
+                    "directions. Replaces any route in the car’s Maps. Sends again after the car has been turned off and on.",
                     style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.chargePrepButton && state.chargePrepAuto) SettingsToggleRow(
-                label = "Also send while driving",
-                checked = state.chargePrepAutoDriving,
-                onCheckedChange = { viewModel.setChargePrepAutoDriving(it) },
-                controlModifier = Modifier.testTag("chargePrepAutoDrivingSetting"),
-            ) {
-                Text("Also send while driving", style = MaterialTheme.typography.bodyLarge)
-                Text("Waits until your next turn is about 20 seconds away or more.",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("The car’s Maps covers your directions for up to 9 seconds. Keep your eyes on the road.",
+                Text("While driving, it waits until your next turn is about 20 seconds away or more, then the car’s Maps " +
+                    "covers your directions for up to 9 seconds. Keep your eyes on the road.",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             SettingsToggleRow(

@@ -44,7 +44,6 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
         val learnEvaluationLoaded: Boolean = false,
         val chargePrepButton: Boolean = false,
         val chargePrepAuto: Boolean = false,
-        val chargePrepAutoDriving: Boolean = false,
         val chargePrepCarScreen: Boolean = false,
     )
 
@@ -118,7 +117,6 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.chargePrepButton,
                 prefs.chargePrepAuto,
                 prefs.chargePrepCarScreen,
-                prefs.chargePrepAutoDriving,
             ) { values: Array<Any> ->
                 UiState(
                     tuningEnabled = values[0] as Boolean,
@@ -140,7 +138,6 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
                     chargePrepButton = values[14] as Boolean,
                     chargePrepAuto = values[15] as Boolean,
                     chargePrepCarScreen = values[16] as Boolean,
-                    chargePrepAutoDriving = values[17] as Boolean,
                 )
             }.collect { _state.value = it }
         }
@@ -215,7 +212,6 @@ class EvEnergyModelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setChargePrepCarScreen(v: Boolean) = viewModelScope.launch { prefs.setChargePrepCarScreen(v) }
-    fun setChargePrepAutoDriving(v: Boolean) = viewModelScope.launch { prefs.setChargePrepAutoDriving(v) }
     fun setChargePrepAuto(v: Boolean) = viewModelScope.launch { prefs.setChargePrepAuto(v) }
     fun setChargePrepButton(v: Boolean) = viewModelScope.launch { prefs.setChargePrepButton(v) }
     fun setTuningEnabled(v: Boolean) = viewModelScope.launch { prefs.setEvTuningEnabled(v) }

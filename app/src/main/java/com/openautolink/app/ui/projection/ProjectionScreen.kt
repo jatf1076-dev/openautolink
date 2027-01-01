@@ -901,9 +901,6 @@ fun ProjectionScreen(
         val chargePrepAuto by remember(chargePrepContext) {
             com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAuto
         }.collectAsStateWithLifecycle(false)
-        val chargePrepAutoDriving by remember(chargePrepContext) {
-            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAutoDriving
-        }.collectAsStateWithLifecycle(false)
         val energyForecast by com.openautolink.app.cluster.ClusterNavigationState.vehicleEnergyForecast
             .collectAsStateWithLifecycle()
         val maneuver = uiState.maneuver
@@ -915,7 +912,7 @@ fun ProjectionScreen(
                 autoSend = {
                     if (chargePrepAuto) com.openautolink.app.chargeprep.ChargePrepAutoSend(
                         maneuver.destination, maneuver.destDistanceMeters, energyForecast,
-                        whileDriving = chargePrepAutoDriving, nextTurnMeters = maneuver.distanceMeters)
+                        nextTurnMeters = maneuver.distanceMeters)
                 },
             )
         }

@@ -160,16 +160,12 @@ class ChargePrepAutoTest {
     }
 
     @Test
-    fun drivingSendIsOptInAndWaitsForAClearStretch() {
-        var allowed by mutableStateOf(false)
-        var turn by mutableStateOf<Int?>(5_000)
+    fun drivingSendWaitsForAClearStretch() {
+        var turn by mutableStateOf<Int?>(200)
         compose.setContent {
             ChargePrepAutoSend("1 Main St", 20_000, forecast(150_000), now = { 2_000 }, parked = { false },
-                whileDriving = allowed, nextTurnMeters = turn, speedKmh = { 100f })
+                nextTurnMeters = turn, speedKmh = { 100f })
         }
-        compose.mainClock.advanceTimeBy(10_000)
-        assertNull("off by default", shadowOf(app).nextStartedActivity)
-        compose.runOnIdle { turn = 200; allowed = true }
         compose.mainClock.advanceTimeBy(10_000)
         assertNull("turn is close", shadowOf(app).nextStartedActivity)
         compose.runOnIdle { turn = 5_000 }
