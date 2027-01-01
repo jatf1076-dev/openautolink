@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Settings → Display → Trim Android Auto border** moves the thin dark gap Android Auto draws around its cards off the top, bottom and outer edge of the screen. Off by default; requires **Video fit: Fill**. CarPlay is unchanged.
-- **Settings → EV & routing → Charge prep button** (experimental, off by default) adds a button during Android Auto navigation that sends the destination to the car's own Google Maps, so cars that precondition from it can warm the battery for fast charging. **Send automatically when parked** does this without a tap when the next stop is a fast charger; **Also send while driving** extends it to when the car is moving and no turn is close. **Include other map apps** adds a charger search for apps that share no destination, such as Waze. **Find fast charger in CarPlay** adds the same search while CarPlay is navigating. **Manual fast charge prep button** reopens a GM car's Charging app where you left it, then returns to OAL. If that app has no last page to show, its main screen opens instead. Long-press and drag any of these buttons to move it; **Restore button positions** in the OAL menu puts them back.
+- **Settings → EV & routing → Manual fast charge prep button** (experimental, off by default) adds a button during Android Auto and CarPlay that reopens a GM car's Charging app where you left it, then returns to OAL. If that app has no last page to show, its main screen opens instead. Long-press and drag the button to move it; **Restore button positions** in the OAL menu puts it back.
+- Android Auto battery-on-arrival estimates can also use the list of stops that newer Google Maps versions send in place of the older next-stop fields.
 
 ## 0.1.637 — Keep wireless CarPlay connected when guidance starts
 

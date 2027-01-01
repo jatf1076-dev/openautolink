@@ -65,7 +65,6 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -410,16 +409,6 @@ fun ProjectionScreen(
             com.openautolink.app.chargeprep.CarChargingButton(
                 visible = carPlayState.evidence.videoRendered && settingsSaveMessage == null &&
                     !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
-            )
-            val chargerContext = LocalContext.current
-            val findChargerEnabled by remember(chargerContext) {
-                com.openautolink.app.data.AppPreferences.getInstance(chargerContext).chargePrepCarPlay
-            }.collectAsStateWithLifecycle(false)
-            val carPlayNavigating by com.openautolink.app.cluster.ClusterNavigationState.routeActive
-                .collectAsStateWithLifecycle()
-            if (findChargerEnabled) com.openautolink.app.chargeprep.CarPlayChargerControls(
-                navigating = carPlayNavigating,
-                visible = carPlayState.evidence.videoRendered && !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
             )
             if (!showSettings && !showDiagnostics && !showCarPlaySafeEditor) settingsSaveMessage?.let {
                 SettingsSaveNotice(it, settingsSaveNoticeExpanded, viewModel::expandSettingsSaveNotice,
@@ -904,35 +893,6 @@ fun ProjectionScreen(
             visible = uiState.sessionState == SessionState.STREAMING && settingsSaveMessage == null &&
                 !showSettings && !showDiagnostics && !showCarPlaySafeEditor,
         )
-        val chargePrepContext = LocalContext.current
-        val chargePrepEnabled by remember(chargePrepContext) {
-            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepButton
-        }.collectAsStateWithLifecycle(false)
-        val chargePrepAuto by remember(chargePrepContext) {
-            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAuto
-        }.collectAsStateWithLifecycle(false)
-        val chargePrepAutoDriving by remember(chargePrepContext) {
-            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepAutoDriving
-        }.collectAsStateWithLifecycle(false)
-        val chargePrepOtherApps by remember(chargePrepContext) {
-            com.openautolink.app.data.AppPreferences.getInstance(chargePrepContext).chargePrepOtherApps
-        }.collectAsStateWithLifecycle(false)
-        val energyForecast by com.openautolink.app.cluster.ClusterNavigationState.vehicleEnergyForecast
-            .collectAsStateWithLifecycle()
-        val maneuver = uiState.maneuver
-        if (chargePrepEnabled && maneuver != null && uiState.sessionState == SessionState.STREAMING &&
-            !showSettings && !showDiagnostics && !showCarPlaySafeEditor) {
-            com.openautolink.app.chargeprep.ChargePrepControls(
-                destination = maneuver.destination,
-                powerKw = com.openautolink.app.chargeprep.ChargePrepHandoff.ratedPowerKw(energyForecast),
-                includeOtherApps = chargePrepOtherApps,
-                autoSend = {
-                    if (chargePrepAuto) com.openautolink.app.chargeprep.ChargePrepAutoSend(
-                        maneuver.destination, maneuver.destDistanceMeters, energyForecast,
-                        whileDriving = chargePrepAutoDriving, nextTurnMeters = maneuver.distanceMeters)
-                },
-            )
-        }
 
         // Settings overlay — slides in from left, video keeps playing underneath
         AnimatedVisibility(

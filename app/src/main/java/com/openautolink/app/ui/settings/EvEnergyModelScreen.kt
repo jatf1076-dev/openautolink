@@ -69,56 +69,6 @@ fun EvEnergyModelTab(
         SettingsGroup {
             Text("Fast charge prep (experimental)", style = MaterialTheme.typography.titleMedium)
             SettingsToggleRow(
-                label = "Charge prep button",
-                checked = state.chargePrepButton,
-                onCheckedChange = { viewModel.setChargePrepButton(it) },
-                controlModifier = Modifier.testTag("chargePrepSetting"),
-            ) {
-                Text("Charge prep button", style = MaterialTheme.typography.bodyLarge)
-                Text("Sends your Android Auto Google Maps route to the car’s Google Maps to warm the battery for fast " +
-                    "charging. End the car’s route when you’re done.",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("In the driver display’s Google Maps view, native Maps can stop without warning. In turn-by-turn " +
-                    "view, the style is different, so check which style is showing to tell if native Maps is still running.",
-                    Modifier.testTag("chargePrepClusterWarning"), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.chargePrepButton) SettingsToggleRow(
-                label = "Send automatically when parked",
-                checked = state.chargePrepAuto,
-                onCheckedChange = { viewModel.setChargePrepAuto(it) },
-                controlModifier = Modifier.testTag("chargePrepAutoSetting"),
-            ) {
-                Text("Send automatically when parked", style = MaterialTheme.typography.bodyLarge)
-                Text("Sends routes to fast chargers (40 kW or more) and mutes Android Auto directions. Replaces any " +
-                    "route in the car’s Maps.",
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.chargePrepButton && state.chargePrepAuto) SettingsToggleRow(
-                label = "Also send while driving",
-                checked = state.chargePrepAutoDriving,
-                onCheckedChange = { viewModel.setChargePrepAutoDriving(it) },
-                controlModifier = Modifier.testTag("chargePrepAutoDrivingSetting"),
-            ) {
-                Text("Also send while driving", style = MaterialTheme.typography.bodyLarge)
-                Text("Waits until your next turn is about 20 seconds away or more.",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("The car’s Maps covers your directions for up to 9 seconds. Keep your eyes on the road.",
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.chargePrepButton) SettingsToggleRow(
-                label = "Include other map apps",
-                checked = state.chargePrepOtherApps,
-                onCheckedChange = { viewModel.setChargePrepOtherApps(it) },
-                controlModifier = Modifier.testTag("chargePrepOtherAppsSetting"),
-            ) {
-                Text("Include other map apps", style = MaterialTheme.typography.bodyLarge)
-                Text("For Waze, A Better Routeplanner and similar apps. Pick the charger yourself in the car’s Maps.",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("Routes and arrival times may differ. Best used with native Maps on mute and Google Maps cluster view.",
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            SettingsToggleRow(
                 label = "Manual fast charge prep button",
                 checked = state.chargePrepCarScreen,
                 onCheckedChange = { viewModel.setChargePrepCarScreen(it) },
@@ -129,19 +79,6 @@ fun EvEnergyModelTab(
                     "Charge Prep so you only need to tap Start. If it wasn’t open, its main screen opens instead. GM cars only.",
                     style = MaterialTheme.typography.bodyMedium)
                 Text("OAL returns after 8 to 9 seconds, even if you’re not done.",
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            SettingsToggleRow(
-                label = "Find fast charger in CarPlay",
-                checked = state.chargePrepCarPlay,
-                onCheckedChange = { viewModel.setChargePrepCarPlay(it) },
-                controlModifier = Modifier.testTag("chargePrepCarPlaySetting"),
-            ) {
-                Text("Find fast charger in CarPlay", style = MaterialTheme.typography.bodyLarge)
-                Text("Adds a button while CarPlay is navigating. Pick the charger yourself in the car’s Maps.",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("Routes and arrival times may differ. Best used with native Maps on mute. Native Maps can stop " +
-                    "without warning.",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
         }

@@ -77,7 +77,6 @@ object ClusterNavigationState {
             _routeActive.value = false
             _recoveryDemand.value = null
             vehicleEnergyForecast.value = null
-            com.openautolink.app.chargeprep.ChargePrepMute.endRoute()
         }
     }
 }
