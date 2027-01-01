@@ -465,6 +465,7 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
         val EV_LEARN_EVALUATION_ENABLED = booleanPreferencesKey("ev_learn_evaluation_enabled")
         val CHARGE_PREP_BUTTON = booleanPreferencesKey("charge_prep_button")
         val CHARGE_PREP_AUTO = booleanPreferencesKey("charge_prep_auto")
+        val CHARGE_PREP_REMINDER = booleanPreferencesKey("charge_prep_reminder")
         val CHARGE_PREP_CAR_SCREEN = booleanPreferencesKey("charge_prep_car_screen")
         val EV_DRIVING_MODE = stringPreferencesKey("ev_driving_mode")
         val EV_DRIVING_WH_PER_KM = intPreferencesKey("ev_driving_wh_per_km")
@@ -1612,6 +1613,12 @@ class AppPreferences private constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setChargePrepAuto(enabled: Boolean) {
         dataStore.edit { it[CHARGE_PREP_AUTO] = enabled }
+    }
+
+    val chargePrepReminder: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_REMINDER] == true }
+
+    suspend fun setChargePrepReminder(enabled: Boolean) {
+        dataStore.edit { it[CHARGE_PREP_REMINDER] = enabled }
     }
 
     val chargePrepCarScreen: Flow<Boolean> = dataStore.data.map { it[CHARGE_PREP_CAR_SCREEN] == true }

@@ -110,6 +110,17 @@ fun EvEnergyModelTab(
                 Text("OAL returns after 8 to 9 seconds, even if you’re not done.",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
+            SettingsToggleRow(
+                label = "Remind me to start fast charge prep",
+                checked = state.chargePrepReminder,
+                onCheckedChange = { viewModel.setChargePrepReminder(it) },
+                controlModifier = Modifier.testTag("chargePrepReminderSetting"),
+            ) {
+                Text("Remind me to start fast charge prep", style = MaterialTheme.typography.bodyLarge)
+                Text("Before a fast charger (40 kW or more) in Android Auto’s Google Maps: 1 hour ahead at 20°F (−7°C) or " +
+                    "colder, 30 minutes ahead when it’s warmer. Not shown while the car’s Maps is navigating. GM cars only.",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
         }
         SettingsGroup(Modifier.testTag("evAppleMapsStatus")) {
             Text("Apple Maps", style = MaterialTheme.typography.titleMedium)

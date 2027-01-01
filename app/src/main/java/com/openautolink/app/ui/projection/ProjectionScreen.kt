@@ -904,8 +904,12 @@ fun ProjectionScreen(
         val energyForecast by com.openautolink.app.cluster.ClusterNavigationState.vehicleEnergyForecast
             .collectAsStateWithLifecycle()
         val maneuver = uiState.maneuver
-        if (chargePrepEnabled && maneuver != null && uiState.sessionState == SessionState.STREAMING &&
-            !showSettings && !showDiagnostics && !showCarPlaySafeEditor) {
+        val chargePrepVisible = maneuver != null && uiState.sessionState == SessionState.STREAMING &&
+            !showSettings && !showDiagnostics && !showCarPlaySafeEditor
+        if (maneuver != null && chargePrepVisible) {
+            com.openautolink.app.chargeprep.ChargePrepReminderBanner(maneuver.destination, energyForecast)
+        }
+        if (chargePrepEnabled && maneuver != null && chargePrepVisible) {
             com.openautolink.app.chargeprep.ChargePrepControls(
                 destination = maneuver.destination,
                 powerKw = com.openautolink.app.chargeprep.ChargePrepHandoff.ratedPowerKw(energyForecast),
